@@ -1,0 +1,280 @@
+@import "tailwindcss";
+
+:root {
+  --paper: #f4f6f8;
+  --ink: #1c2430;
+  --pine: #1f4e79;
+  --pine-dark: #163a5c;
+  --sand: #e8edf2;
+  --card: #ffffff;
+  --line: #d5dce3;
+  --coral: #9f3a32;
+  --gold: #8a5a12;
+  --muted: #5d6b7a;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-pine: var(--pine);
+  --color-pine-dark: var(--pine-dark);
+  --color-sand: var(--sand);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-coral: var(--coral);
+  --color-gold: var(--gold);
+  --color-muted: var(--muted);
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.font-display {
+  font-family: inherit;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.rounded-3xl,
+.rounded-\[28px\] {
+  border-radius: 8px;
+}
+
+.rounded-2xl {
+  border-radius: 6px;
+}
+
+.rounded-full {
+  border-radius: 4px;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes paper {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(1.5deg);
+  }
+}
+
+@keyframes scan {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.7;
+  }
+  88% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateY(46px);
+    opacity: 0;
+  }
+}
+
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes bars {
+  0%,
+  100% {
+    transform: scaleY(0.45);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes travel {
+  0%,
+  10% {
+    left: 0%;
+  }
+  28%,
+  40% {
+    left: 33%;
+  }
+  56%,
+  70% {
+    left: 66%;
+  }
+  88%,
+  100% {
+    left: 100%;
+  }
+}
+
+@keyframes hand {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pop {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+.rise {
+  animation: rise 0.55s ease both;
+}
+
+.rise-late {
+  animation-delay: 0.12s;
+}
+
+.figure-bob {
+  animation: bob 3.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.figure-late {
+  animation-delay: 0.4s;
+}
+
+.paper-float {
+  animation: paper 3.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.scan-bar {
+  animation: scan 2.4s ease-in-out infinite;
+}
+
+.draw-check {
+  stroke-dasharray: 28;
+  stroke-dashoffset: 28;
+  animation: draw 0.6s ease 0.8s infinite alternate;
+}
+
+.ring-draw {
+  stroke-dasharray: 113;
+  stroke-dashoffset: 113;
+  animation: draw 1.4s ease forwards;
+  transform-origin: center;
+  transform: rotate(-90deg);
+}
+
+.bar {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: bars 2.2s ease-in-out infinite;
+}
+
+.bar-2 {
+  animation-delay: 0.15s;
+}
+
+.bar-3 {
+  animation-delay: 0.3s;
+}
+
+.bar-4 {
+  animation-delay: 0.45s;
+}
+
+.stack-a,
+.stack-b {
+  animation: paper 4.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.stack-b {
+  animation-delay: 0.6s;
+}
+
+.badge-pop {
+  animation: pop 2.8s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.traveler {
+  position: absolute;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  background: var(--pine);
+  animation: travel 9s ease-in-out infinite;
+}
+
+.icon-bob {
+  animation: bob 3.2s ease-in-out infinite;
+}
+
+.clock-hand {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: hand 8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .figure-bob,
+  .paper-float,
+  .scan-bar,
+  .draw-check,
+  .ring-draw,
+  .bar,
+  .stack-a,
+  .stack-b,
+  .badge-pop,
+  .traveler,
+  .icon-bob,
+  .clock-hand {
+    animation: none;
+  }
+
+  .draw-check,
+  .ring-draw {
+    stroke-dashoffset: 0;
+  }
+}

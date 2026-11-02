@@ -1,0 +1,203 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { ScoreRing } from "@/components/ScoreRing";
+import { api, readSession } from "@/lib/api";
+import { STAGES, type Application } from "@/lib/types";
+
+const sectionLabels: Record<string, string> = {
+  genel: "Genel",
+  deneyim: "Deneyim",
+  egitim: "Eğitim",
+  projeler: "Projeler",
+  yetenekler: "Yetenekler",
+};
+
+export default function CandidateDetailPage() {
+  const params = useParams<{ id: string }>();
+  const [item, setItem] = useState<Application | null>(null);
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    const session = readSession();
+    if (!session) return;
+    api.application(session.token, Number(params.id)).then(setItem).catch((err: Error) => setError(err.message));
+  }, [params.id]);
+
+  async function createExam() {
+    const session = readSession();
+    if (!session || !item) return;
+    setPending(true);
+    try {
+      const paper = await api.createExam(session.token, item.id);
+      setItem({ ...item, exam_id: paper.id, exam_status: paper.status, stage: "sinav" });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Sınav üretilemedi");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function changeStage(stage: string) {
+    const session = readSession();
+    if (!session || !item) return;
+    setItem(await api.setStage(session.token, item.id, stage));
+  }
+
+  if (error) return <p className="text-sm text-coral">{error}</p>;
+  if (!item) return <p className="text-sm text-muted">Aday yükleniyor…</p>;
+
+  return (
+    <div>
+      <Link href="/ik" className="text-sm text-muted">
+        Panele dön
+      </Link>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="text-sm text-muted">{item.job_title}</p>
+          <h1 className="text-2xl font-semibold tracking-tight">{item.full_name}</h1>
+          <p className="mt-1 text-sm text-muted">{item.email}</p>
+        </div>
+        <label className="text-sm">
+          Aşama
+          <select
+            value={item.stage}
+            onChange={(event) => changeStage(event.target.value).catch((err: Error) => setError(err.message))}
+            className="mt-2 block rounded-2xl border border-line bg-card px-3 py-2"
+          >
+            {STAGES.map((stage) => (
+              <option key={stage.id} value={stage.id}>
+                {stage.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <div className="mt-6 grid gap-4 lg:grid-cols-[220px_1fr]">
+        <article className="flex flex-col items-center rounded-[28px] border border-line bg-card p-5">
+          <ScoreRing score={item.score} size={120} />
+          <p className="mt-3 text-sm text-muted">CV uyumu</p>
+          {item.exam_score !== null && (
+            <p className="mt-2 text-center text-sm text-muted">
+              Sınav {Math.round(item.exam_score)} · birleşik {item.composite_score}
+            </p>
+          )}
+          <dl className="mt-4 grid w-full grid-cols-2 gap-2 text-center text-sm">
+            <div className="rounded-2xl bg-paper p-2">
+              <dt className="text-muted">Yetkinlik</dt>
+              <dd className="font-display text-2xl">{item.skill_score}</dd>
+            </div>
+            <div className="rounded-2xl bg-paper p-2">
+              <dt className="text-muted">TF-IDF</dt>
+              <dd className="font-display text-2xl">{item.semantic_score}</dd>
+            </div>
+          </dl>
+        </article>
+        <article className="rounded-[28px] border border-line bg-card p-5">
+          <h2 className="text-lg">Değerlendirme</h2>
+          <p className="mt-2 text-sm leading-relaxed">{item.summary}</p>
+          <h3 className="mt-5 text-sm text-muted">Bulunan yetkinlikler</h3>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {item.matched_skills.length === 0 && <span className="text-sm">Yok</span>}
+            {item.matched_skills.map((skill) => (
+              <span key={skill} className="rounded-full bg-sand px-3 py-1 text-sm">
+                {skill}
+              </span>
+            ))}
+          </div>
+          <h3 className="mt-4 text-sm text-muted">Eksik yetkinlikler</h3>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {item.missing_skills.length === 0 && <span className="text-sm">Açık yok</span>}
+            {item.missing_skills.map((skill) => (
+              <span key={skill} className="rounded-full border border-dashed border-coral px-3 py-1 text-sm text-coral">
+                {skill}
+              </span>
+            ))}
+          </div>
+          {item.extra_skills.length > 0 && (
+            <>
+              <h3 className="mt-4 text-sm text-muted">CV’de olup ilanda aranmayanlar</h3>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {item.extra_skills.map((skill) => (
+                  <span key={skill} className="rounded-full border border-line px-3 py-1 text-sm">
+                    {skill}
+                  </span>
+                ))}
+              </div>
+            </>
+          )}
+        </article>
+      </div>
+
+      <article className="mt-4 rounded-[28px] border border-line bg-card p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 className="text-lg">Yetkinlik açığı</h2>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed">{item.gap.narrative}</p>
+          </div>
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={() => createExam().catch((err: Error) => setError(err.message))}
+              disabled={pending || Boolean(item.exam_id)}
+              className="rounded-full bg-pine px-4 py-2 text-sm text-white disabled:opacity-60"
+            >
+              {item.exam_id ? "Başvuru sınavı hazır" : pending ? "Üretiliyor…" : "Başvuruya sınav bağla"}
+            </button>
+            {item.exam_id && (
+              <Link href={`/sinav/${item.exam_id}`} className="text-center text-sm underline">
+                Sınavı aç
+              </Link>
+            )}
+          </div>
+        </div>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <div>
+            <h3 className="text-sm text-muted">Teknik eksikler</h3>
+            <ul className="mt-2 grid gap-2">
+              {item.gap.technical_missing.length === 0 && <li className="text-sm">Açık yok</li>}
+              {item.gap.technical_missing.map((gap) => (
+                <li key={gap.skill} className="rounded-2xl bg-paper px-3 py-2 text-sm">
+                  <span className="font-medium text-coral">{gap.skill}</span>
+                  <span className="mt-1 block text-muted">{gap.tip}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <h3 className="text-sm text-muted">Sosyal eksikler</h3>
+            <ul className="mt-2 grid gap-2">
+              {item.gap.social_missing.length === 0 && <li className="text-sm">Açık yok</li>}
+              {item.gap.social_missing.map((gap) => (
+                <li key={gap.skill} className="rounded-2xl bg-paper px-3 py-2 text-sm">
+                  <span className="font-medium text-coral">{gap.skill}</span>
+                  <span className="mt-1 block text-muted">{gap.tip}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </article>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        {Object.entries(item.sections).map(([key, value]) => (
+          <article key={key} className="rounded-3xl border border-line bg-card p-5">
+            <h2 className="text-sm font-medium text-muted">{sectionLabels[key] ?? key}</h2>
+            <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{value}</p>
+          </article>
+        ))}
+      </div>
+
+      <article className="mt-4 rounded-3xl border border-line bg-card p-5">
+        <h2 className="text-sm font-medium text-muted">Çıkarılan metin · {item.cv_filename}</h2>
+        <pre className="mt-3 max-h-80 overflow-auto whitespace-pre-wrap font-sans text-sm leading-relaxed">
+          {item.cv_text}
+        </pre>
+      </article>
+    </div>
+  );
+}

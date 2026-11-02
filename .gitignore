@@ -1,0 +1,11 @@
+node_modules/
+backend/.venv/
+backend/data/
+backend/uploads/
+backend/samples/*.pdf
+__pycache__/
+*.pyc
+.next/
+frontend/.next/
+.env
+.env.local
