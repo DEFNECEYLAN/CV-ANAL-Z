@@ -1,4 +1,4 @@
-# CvDoJo
+# CvDoJo (CV-ANAL-Z)
 
 CV analizi, işe hazırlık ve mesleki değerlendirme platformu. Next.js / React arayüzü ve FastAPI / SQLAlchemy API katmanı kullanılır.
 
