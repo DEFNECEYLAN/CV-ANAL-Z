@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { api } from "@/lib/api";
+import { api,ApiError } from "@/lib/api";
 import type { ExamPaper } from "@/lib/types";
 
 const labels: Record<string, string> = {
@@ -73,6 +73,7 @@ export default function ExamPage() {
       setClock(remainingLabel(next.deadline));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sınav başlamadı");
+      if(err instanceof ApiError&&err.status===409)void api.exam(examId).then(setPaper).catch(()=>undefined);
     } finally {
       setPending(false);
     }
@@ -90,6 +91,7 @@ export default function ExamPage() {
       setPaper(next);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Teslim edilemedi");
+      if(err instanceof ApiError&&err.status===409)void api.exam(examId).then(setPaper).catch(()=>undefined);
     } finally {
       setPending(false);
     }
@@ -126,6 +128,7 @@ export default function ExamPage() {
         </p>
       )}
 
+      {paper.status==="cancelled"&&<div role="status" className="candidate-message"><h2>Değerlendirme iptal edildi</h2><p>Bu başvuru geri çekildiği için sınav başlatılamaz veya teslim edilemez. Tamamlanmış değerlendirmeler kayıtlı kalır.</p><Link href="/aday/basvurular">Başvurularıma dön ↗</Link></div>}
       {paper.status === "ready" && (
         <div className="mt-8 rounded-[28px] border border-line bg-card p-6">
           <p className="text-sm leading-relaxed">
@@ -143,7 +146,7 @@ export default function ExamPage() {
         </div>
       )}
 
-      {paper.status !== "ready" && (
+      {(paper.status === "started"||done) && (
         <div className="mt-8 grid gap-4">
           {paper.questions.map((question, index) => (
             <article key={question.id} className="rounded-[28px] border border-line bg-card p-5">

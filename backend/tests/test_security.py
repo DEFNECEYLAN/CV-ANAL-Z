@@ -650,3 +650,73 @@ def test_streamed_cv_upload_is_bounded_without_content_length(clients):
     response=a.post("/candidate/cvs",headers={"Content-Type":"multipart/form-data; boundary=cvboundary"},content=body())
     assert response.status_code==413
     assert a.get("/candidate/cvs").json()["items"]==[]
+
+
+def test_own_cv_comparison_shared_basis_evidence_and_no_application(clients):
+    hr,a,b=clients
+    jid=job(hr)
+    first=upload_cv(a,content="Deneyim: Python ile backend servisleri geliştirdim.").json()["document"]
+    second=upload_cv(a,title="Yeni Backend CV",content="Deneyim: Python ile backend servisleri geliştirdim. SQL ile raporlama projesi hazırladım.").json()["document"]
+    body={"cv_ids":[first["id"],second["id"]],"job_id":jid,"job_version":2}
+    stats=hr.get("/stats").json()
+    response=a.post("/candidate/cvs/compare",json=body)
+    assert response.status_code==200,response.text
+    result=response.json();left,right=result["results"]
+    assert left["job_basis"]==right["job_basis"]==result["job_basis"]
+    assert [left["cv_id"],right["cv_id"]]==body["cv_ids"]
+    assert result["differences"]["score_delta"]==right["score"]-left["score"]
+    assert result["differences"]["skill_contribution_delta"]==35
+    sql=next(row for row in result["skills"] if row["skill"]=="SQL")
+    assert sql["change"]=="new_match" and sql["left"]["evidence"] is None
+    assert sql["right"]["evidence"]["match"]=="SQL"
+    reverse=a.post("/candidate/cvs/compare",json={**body,"cv_ids":body["cv_ids"][::-1]}).json()
+    assert reverse["differences"]=={k:-v for k,v in result["differences"].items()}
+    assert next(row for row in reverse["skills"] if row["skill"]=="SQL")["change"]=="removed_match"
+    single=a.post(f"/candidate/cvs/{first['id']}/analyze",json={"job_id":jid,"job_version":2}).json()
+    assert single["score"]==left["score"] and single["explanation"]==left["explanation"]
+    assert hr.get("/stats").json()==stats
+    assert a.get("/candidate/applications").json()["items"]==[]
+    assert a.get("/exams?email=alice@example.com").json()==[]
+
+
+def test_cv_comparison_ownership_roles_and_input_validation(clients):
+    hr,a,b=clients
+    jid=job(hr)
+    first=upload_cv(a).json()["document"]["id"]
+    second=upload_cv(a,content=CV_CONTENT+" Docker ile dağıtım yaptım.").json()["document"]["id"]
+    foreign=upload_cv(b).json()["document"]["id"]
+    body={"cv_ids":[first,second],"job_id":jid,"job_version":2}
+    assert hr.post("/candidate/cvs/compare",json=body).status_code==403
+    with TestClient(app,headers={"X-CVDoJo-Request":"1"}) as anonymous:
+        assert anonymous.post("/candidate/cvs/compare",json=body).status_code==401
+    for ids in ([first,foreign],[foreign,first],[first,2147483647]):
+        assert a.post("/candidate/cvs/compare",json={**body,"cv_ids":ids}).status_code==404
+    for ids in ([first,first],[first],[],[first,second,foreign],[True,second],[str(first),second],[-1,second],[2147483648,second]):
+        assert a.post("/candidate/cvs/compare",json={**body,"cv_ids":ids}).status_code==422
+    assert a.post("/candidate/cvs/compare",json={**body,"unexpected":True}).status_code==422
+    assert a.post("/candidate/cvs/compare",json={**body,"job_version":1}).status_code==409
+    current=next(item for item in hr.get("/recruiter/jobs").json() if item["id"]==jid)
+    closed=edit_job_api(hr,current,status="closed")[0].json()
+    assert a.post("/candidate/cvs/compare",json={**body,"job_version":closed["version"]}).status_code==409
+    draft,_=draft_job(hr)
+    assert a.post("/candidate/cvs/compare",json={**body,"job_id":draft["id"],"job_version":1}).status_code==409
+    assert a.post("/candidate/cvs/compare",json={**body,"job_id":2147483647}).status_code==404
+    assert hr.get("/applications").json()==[]
+
+
+def test_cv_comparison_inference_and_identical_text(clients):
+    hr,a,b=clients
+    jid=job(hr)
+    text="FastAPI ile backend servisleri geliştirdim. SQL raporlama deneyimi."
+    first=upload_cv(a,content=text).json()["document"]["id"]
+    second=upload_cv(a,title="Doğrudan Python CV",content=text+" Python geliştirdim.").json()["document"]["id"]
+    body={"cv_ids":[first,second],"job_id":jid,"job_version":2}
+    result=a.post("/candidate/cvs/compare",json=body).json()
+    python=next(row for row in result["skills"] if row["skill"]=="Python")
+    assert python["change"]=="became_direct"
+    assert python["left"]["inference_path"]==["FastAPI","Python"]
+    assert result["differences"]["skill_contribution_delta"]==0
+    same=upload_cv(a,title="Aynı Metin Farklı Dosya",content=text+"   ").json()["document"]["id"]
+    equal=a.post("/candidate/cvs/compare",json={**body,"cv_ids":[first,same]}).json()
+    assert all(value==0 for value in equal["differences"].values())
+    assert all(row["change"]=="unchanged" for row in equal["skills"])

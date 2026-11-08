@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, writeSession } from "@/lib/api";
+import { NotificationBadge } from "@/components/NotificationBadge";
 import type { Session } from "@/lib/types";
 
 const links = [
@@ -48,6 +49,7 @@ export default function RecruiterLayout({ children }: { children: React.ReactNod
               </Link>
             );
           })}
+          <NotificationBadge href="/ik/bildirimler"/>
         </nav>
         <button
           type="button"

@@ -3,6 +3,11 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { NotificationAnchor } from "@/components/NotificationAnchor";
+import { ApplicationWithdrawal } from "@/components/ApplicationWithdrawal";
+import { ApplicationPortfolio } from "@/components/CandidatePortfolio";
+import { ApplicationMessages } from "@/components/ApplicationMessages";
+import { ApplicationInterviews } from "@/components/Interviews";
 import { StageChangeDialog } from "@/components/StageChangeDialog";
 import { ProcessTimeline } from "@/components/ProcessTimeline";
 import { RecruiterReviews } from "@/components/RecruiterReviews";
@@ -54,11 +59,12 @@ export default function CandidateDetailPage() {
 
   return (
     <div>
+      <NotificationAnchor/>
       {moveStage&&<StageChangeDialog candidate={item} stage={moveStage} onSaved={updated=>{setItem(updated);setMoveStage(null);setHistoryRevision(value=>value+1);}} onCancel={()=>setMoveStage(null)} />}
       <Link href="/ik" className="text-sm text-muted">
         Panele dön
       </Link>
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+      <div id="basvuru-durumu" className="mt-4 flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-sm text-muted">{item.job_title}</p>
           <h1 className="text-2xl font-semibold tracking-tight">{item.full_name}</h1>
@@ -68,11 +74,12 @@ export default function CandidateDetailPage() {
           Aşama
           <select
             value={item.stage}
+            disabled={item.stage==="geri_cekildi"}
             onChange={event=>{if(event.target.value!==item.stage)setMoveStage(event.target.value);}}
             className="mt-2 block rounded-2xl border border-line bg-card px-3 py-2"
           >
             {STAGES.map((stage) => (
-              <option key={stage.id} value={stage.id}>
+              <option key={stage.id} value={stage.id} disabled={stage.id==="geri_cekildi"}>
                 {stage.label}
               </option>
             ))}
@@ -136,13 +143,17 @@ export default function CandidateDetailPage() {
         </article>
       </div>
 
+      <ApplicationWithdrawal key={`withdrawal-${item.id}`} applicationId={item.id} stage={item.stage} onRefresh={async()=>{setItem(await api.application("",item.id));setHistoryRevision(value=>value+1);}}/>
       {item.job_basis&&<JobBasisNotice basis={item.job_basis}/>}
+      <ApplicationPortfolio key={`portfolio-${item.id}`} applicationId={item.id}/>
+      <ApplicationMessages key={`messages-${item.id}`} applicationId={item.id} role="recruiter"/>
+      <ApplicationInterviews key={`interviews-${item.id}`} applicationId={item.id} manage readOnly={item.stage==="geri_cekildi"}/>
       <ProcessTimeline key={`timeline-${item.id}`} applicationId={item.id} revision={historyRevision} />
       <RecruiterReviews key={item.id} applicationId={item.id} onSaved={()=>setHistoryRevision(value=>value+1)} />
 
       {item.explanation && <AnalysisExplanation report={item.explanation} />}
 
-      <article className="mt-4 rounded-[28px] border border-line bg-card p-5">
+      <article id="degerlendirme" className="mt-4 rounded-[28px] border border-line bg-card p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="text-lg">Yetkinlik açığı</h2>
@@ -152,7 +163,7 @@ export default function CandidateDetailPage() {
             <button
               type="button"
               onClick={() => createExam().catch((err: Error) => setError(err.message))}
-              disabled={pending || Boolean(item.exam_id)}
+              disabled={pending || Boolean(item.exam_id)||item.stage==="geri_cekildi"}
               className="rounded-full bg-pine px-4 py-2 text-sm text-white disabled:opacity-60"
             >
               {item.exam_id ? "Başvuru sınavı hazır" : pending ? "Üretiliyor…" : "Başvuruya sınav bağla"}

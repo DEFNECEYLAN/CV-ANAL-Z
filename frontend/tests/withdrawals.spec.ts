@@ -1,0 +1,44 @@
+import {execFileSync} from "node:child_process";
+import path from "node:path";
+import {test,expect} from "@playwright/test";
+
+test("candidate withdraws with a reason; HR sees terminal history and pending activities are cancelled",async({page,browser})=>{
+ test.setTimeout(90000);const marker=String(Date.now());
+ const script=`
+import sys,json
+sys.path.insert(0,'../backend')
+from app.database import Base,engine,SessionLocal
+from app.models import Job,User,Application
+from app.security import hash_password,issue_session
+from fastapi import Response
+from http.cookies import SimpleCookie
+from app.job_workflow import snapshot
+Base.metadata.create_all(engine)
+with SessionLocal() as db:
+    users=[User(name=name,email=prefix+'-'+sys.argv[1]+'@example.com',role=role,password_hash=hash_password('Withdrawal-Workflow-Password!')) for name,prefix,role in [('Süreç İK Uzmanı','withdraw-hr','recruiter'),('Süreç Adayı','withdraw-candidate','candidate'),('Diğer Aday','withdraw-other','candidate')]]
+    db.add_all(users);db.flush()
+    job=Job(title='Backend Süreç Geliştirici',department='Mühendislik',level='Junior',description='Python ve SQL ile kurum içi servisler geliştirin.',skills_json='["Python","SQL"]',status='published')
+    db.add(job);db.flush()
+    application=Application(job_id=job.id,candidate_user_id=users[1].id,full_name=users[1].name,email=users[1].email,cv_filename='backend.txt',cv_text='Python ve SQL ile kurum içi servis geliştirme deneyimi.',job_snapshot_json=json.dumps(snapshot(job)),stage='basvuru',score=72,skill_score=100,semantic_score=20)
+    db.add(application);db.commit();result={'id':application.id,'job_id':job.id,'cookies':{}}
+    for key,user in zip(['hr','candidate','other'],users):
+        response=Response();issue_session(user,response,db)
+        cookie=SimpleCookie();cookie.load(response.headers['set-cookie']);result['cookies'][key]=cookie['cvdojo_session'].value
+    print(json.dumps(result))
+`;
+ const fixture=JSON.parse(execFileSync(path.resolve("../backend/.venv/Scripts/python.exe"),["-c",script,marker],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"},encoding:"utf8"}).trim());const id=fixture.id;
+ const cookie=(value:string)=>({name:"cvdojo_session",value,url:"http://127.0.0.1:3010",httpOnly:true,sameSite:"Strict" as const});const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));await page.context().addCookies([cookie(fixture.cookies.candidate)]);
+ const hrContext=await browser.newContext({baseURL:"http://127.0.0.1:3010"});await hrContext.addCookies([cookie(fixture.cookies.hr)]);const hr=await hrContext.newPage();hr.on("pageerror",e=>errors.push(e.message));const headers={"X-CVDoJo-Request":"1"};
+ const planned=await hr.request.post(`/api/applications/${id}/interviews`,{headers,data:{request_id:crypto.randomUUID(),title:"Backend teknik görüşmesi",starts_at:new Date(Date.now()+2*86400000).toISOString(),duration_minutes:45,kind:"online",meeting_url:"https://meet.example.com/withdrawal",instructions:"API projenizi hazırlayın."}});expect(planned.status()).toBe(200);
+ await page.goto(`/aday/basvurular/${id}`);const withdrawal=page.getByRole("region",{name:"Başvuru geri çekme",exact:true});await withdrawal.getByRole("button",{name:"Başvuruyu geri çek",exact:true}).click();let form=withdrawal.getByRole("form",{name:"Başvuruyu geri çekme",exact:true});await form.getByRole("button",{name:"Vazgeç",exact:true}).click();expect((await(await page.request.get(`/api/applications/${id}/withdrawal`)).json()).withdrawal).toBeNull();await withdrawal.getByRole("button",{name:"Başvuruyu geri çek",exact:true}).click();form=withdrawal.getByRole("form",{name:"Başvuruyu geri çekme",exact:true});const reason="Kariyer planımdaki değişiklik nedeniyle bu pozisyon için başvurumu geri çekiyorum.";await form.getByLabel("İK ekibiyle paylaşılacak gerekçe",{exact:true}).fill(reason);
+ // A recruiter assigns an exam after the candidate opened the original stage.
+ const examResponse=await hr.request.post(`/api/applications/${id}/exam`,{headers});expect(examResponse.status()).toBe(200);const exam=await examResponse.json();expect((await page.request.post(`/api/exams/${exam.id}/start`,{headers})).status()).toBe(200);
+ await form.getByRole("button",{name:"Geri çekmeyi onayla",exact:true}).click();await expect(withdrawal.getByRole("alert").filter({hasText:"aşaması değişmiş"})).toBeVisible();await expect(form.getByLabel("İK ekibiyle paylaşılacak gerekçe",{exact:true})).toHaveValue(reason);const refreshed=page.waitForResponse(r=>r.url().endsWith(`/api/applications/${id}/withdrawal`));await withdrawal.getByRole("button",{name:"Başvuru durumunu yenile",exact:true}).click();await refreshed;await expect(form.getByText(/Güncel aşama:/)).toContainText("Mesleki değerlendirme");
+ // Losing the response after commit must not duplicate cancellation or history.
+ await page.route(`**/api/candidate/applications/${id}/withdraw`,async route=>{await route.fetch();await route.abort();});await form.getByRole("button",{name:"Geri çekmeyi onayla",exact:true}).click();await expect(withdrawal.getByRole("alert").filter({hasText:"İşlem şu anda tamamlanamıyor"})).toBeVisible();await expect(form.getByLabel("İK ekibiyle paylaşılacak gerekçe",{exact:true})).toHaveValue(reason);await page.unroute(`**/api/candidate/applications/${id}/withdraw`);await form.getByRole("button",{name:"Geri çekmeyi onayla",exact:true}).click();await expect(withdrawal.getByRole("heading",{name:"Başvuru geri çekildi",exact:true})).toBeVisible();await expect(withdrawal.getByText(reason,{exact:true})).toBeVisible();await expect(page.getByRole("region",{name:"Başvurunun güncel durumu",exact:true}).getByRole("heading",{name:"Geri çekildi",exact:true})).toBeVisible();await expect(page.getByText("Başvuru geri çekildiği için değerlendirme iptal edildi.",{exact:true})).toBeVisible();await expect(page.getByRole("region",{name:"Mülakat takvimi",exact:true}).getByText("İptal edildi",{exact:true})).toBeVisible();expect((await(await page.request.get(`/api/candidate/applications/${id}`)).json()).score).toBe(72);
+ await page.setViewportSize({width:1440,height:1000});await withdrawal.screenshot({path:"../work/withdrawal-candidate-desktop.png"});await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await withdrawal.screenshot({path:"../work/withdrawal-candidate-mobile.png"});await page.reload();await expect(withdrawal.getByText(reason,{exact:true})).toBeVisible();await expect(withdrawal.getByRole("button",{name:"Başvuruyu geri çek",exact:true})).toHaveCount(0);
+ await hr.goto(`/ik/aday/${id}`);const hrWithdrawal=hr.getByRole("region",{name:"Başvuru geri çekme",exact:true});await expect(hrWithdrawal.getByText(reason,{exact:true})).toBeVisible();await expect(hr.getByRole("combobox",{name:"Aşama",exact:true})).toBeDisabled();await expect(hr.getByRole("combobox",{name:"Aşama",exact:true})).toHaveValue("geri_cekildi");await expect(hr.getByRole("button",{name:"Yeni görüşme planla ↗",exact:true})).toHaveCount(0);const timeline=hr.getByRole("region",{name:"Başvuru süreç geçmişi",exact:true});await expect(timeline.getByRole("heading",{name:"Başvuru aday tarafından geri çekildi",exact:true})).toHaveCount(1);await expect(timeline.getByText(reason,{exact:true})).toBeVisible();await hrWithdrawal.screenshot({path:"../work/withdrawal-recruiter.png"});
+ await hr.goto("/ik");const terminal=hr.getByRole("region",{name:"Geri çekildi aşaması",exact:true});await expect(terminal.locator(`a[href='/ik/aday/${id}']`)).toBeVisible();const terminalCard=terminal.locator("article").filter({has:hr.locator(`a[href='/ik/aday/${id}']`)});await expect(terminalCard.getByRole("combobox",{name:"Aşama",exact:true})).toBeDisabled();await expect(terminalCard).toHaveAttribute("draggable","false");
+ await page.goto("/aday/basvurular");await page.getByRole("combobox",{name:/Başvuru durumu/}).selectOption("geri_cekildi");await expect(page.locator(`a[href='/aday/basvurular/${id}']`).first()).toBeVisible();await page.goto(`/sinav/${exam.id}`);await expect(page.getByRole("heading",{name:"Değerlendirme iptal edildi",exact:true})).toBeVisible();await expect(page.getByRole("button",{name:"Teslim et",exact:true})).toHaveCount(0);await expect(page.getByRole("button",{name:"Sınava başla",exact:true})).toHaveCount(0);
+ const otherContext=await browser.newContext({baseURL:"http://127.0.0.1:3010"});await otherContext.addCookies([cookie(fixture.cookies.other)]);const other=await otherContext.newPage();expect((await other.request.get(`/api/applications/${id}/withdrawal`)).status()).toBe(404);expect((await other.request.post(`/api/candidate/applications/${id}/withdraw`,{headers,data:{request_id:crypto.randomUUID(),expected_stage:"sinav",reason}})).status()).toBe(404);await otherContext.close();await hrContext.close();expect(errors).toEqual([]);
+});

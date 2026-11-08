@@ -1,15 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { FormEvent, useEffect, useState } from "react";
+import { useRouter,useSearchParams } from "next/navigation";
+import { Suspense, FormEvent, useEffect, useState } from "react";
+import { useSavedJobControls } from "@/components/useSavedJobControls";
 import { JobBasisNotice } from "@/components/JobBasisNotice";
 import { AnalysisExplanation } from "@/components/AnalysisExplanation";
 import { ScoreRing } from "@/components/ScoreRing";
 import { api } from "@/lib/api";
 import type { CVDocument, Application, ExamLink, Job } from "@/lib/types";
 
-export default function CandidatePage() {
+export default function CandidatePage(){return <Suspense fallback={<p role="status">Pozisyonlar yükleniyor…</p>}><CandidateWorkspace/></Suspense>;}
+
+function CandidateWorkspace() {
+  const params=useSearchParams();const requestedJob=params.get("job");
+  const saved=useSavedJobControls();
   const router = useRouter();
   const [jobs, setJobs] = useState<Job[]>([]);
   const [selected, setSelected] = useState<Job | null>(null);
@@ -27,8 +32,8 @@ export default function CandidatePage() {
   useEffect(() => {
     api.me().then(s => {setName(s.name); setEmail(s.email);}).catch(() => router.replace("/giris"));
     api.myCVs().then(library=>setDocuments(library.items)).catch((e:Error)=>setError(e.message));
-    api.jobs().then(setJobs).catch((err: Error) => setError(err.message));
-  }, [router]);
+    api.jobs().then(rows=>{setJobs(rows);if(requestedJob){const selectedJob=rows.find(item=>String(item.id)===requestedJob);setSelected(selectedJob||null);if(!selectedJob)setError("Seçtiğiniz ilan şu anda yayında değil. Diğer açık pozisyonları inceleyebilirsiniz.");}}).catch((err: Error) => setError(err.message));
+  }, [router,requestedJob]);
 
   useEffect(() => {
     if (!email.includes("@")) return;
@@ -63,12 +68,15 @@ export default function CandidatePage() {
           <p className="text-sm text-muted">AÇIK POZİSYONLAR</p>
           <button type="button" className="mt-3 text-xs text-pine underline" onClick={()=>{api.jobs().then(rows=>{setJobs(rows);setSelected(null);setResult(null);setError("");}).catch((e:Error)=>setError(e.message));}}>İlan listesini yenile</button>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight">Bir sonraki adımınız için rol seçin.</h1>
+          <div className="positions-saved-intro"><Link href="/aday/kaydedilenler">Kaydettiğim ilanlar ↗</Link><p>İlanları daha sonra incelemek için kaydedebilirsiniz.</p></div>
+          {saved.error&&<div className="position-save-error" role="alert"><p>{saved.error}</p><button type="button" onClick={saved.reload}>Kayıt durumunu yenile</button></div>}
+          <p role="status" className="review-success">{saved.notice}</p>
           {exams.length > 0 && (
             <div className="mt-4 rounded-2xl border border-line bg-card p-4 text-sm">
               <p className="text-muted">Bu e-postaya tanımlı sınav</p>
               {exams.map((exam) => (
                 <Link key={exam.id} href={`/sinav/${exam.id}`} className="mt-2 block underline">
-                  {exam.job_title} · {exam.status === "submitted" ? `puan ${exam.score}` : "çöz"}
+                  {exam.job_title} · {exam.status === "submitted" ? `puan ${exam.score}` : exam.status==="cancelled"?"iptal edildi":"çöz"}
                 </Link>
               ))}
             </div>
@@ -77,16 +85,14 @@ export default function CandidatePage() {
           {jobs.length === 0 && !error && <p className="mt-6 border border-line bg-card p-5 text-sm text-muted">Şu anda açık pozisyon bulunmuyor. Yeni ilanlar yayımlandığında burada listelenecek.</p>}
           <div className="mt-6 grid gap-3">
             {jobs.map((job) => (
+              <article key={job.id} className="position-card" aria-label={job.title} data-selected={selected?.id===job.id}>
               <button
-                key={job.id}
                 type="button"
                 onClick={() => {
                   setSelected(job);
-                  setResult(null);
+                  setResult(null);setError("");
                 }}
-                className={`rounded-3xl border p-5 text-left ${
-                  selected?.id === job.id ? "border-pine bg-card" : "border-line bg-card/70"
-                }`}
+                className="position-card-open"
               >
                 <div className="flex items-baseline justify-between gap-3">
                   <h2 className="text-xl">{job.title}</h2>
@@ -103,6 +109,8 @@ export default function CandidatePage() {
                   ))}
                 </div>
               </button>
+              <div className="position-card-footer"><button type="button" aria-pressed={saved.ids?.has(job.id)||false} disabled={saved.loading||!saved.ids||saved.pendingJob!==null} onClick={()=>void saved.toggle(job.id)}>{saved.pendingJob===job.id?"Kaydediliyor…":saved.ids?.has(job.id)?"Kaydı kaldır":"İlanı kaydet"}</button>{saved.ids?.has(job.id)&&<span>Takip listenizde</span>}</div>
+              </article>
             ))}
           </div>
         </section>

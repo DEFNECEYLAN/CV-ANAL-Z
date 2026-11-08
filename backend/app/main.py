@@ -1,5 +1,5 @@
 import json
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID, uuid4
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -26,7 +26,15 @@ from .exam_gen import generate_questions, pack_question
 from .exam_grade import grade
 from .gap import build_gap
 from .matcher import match_cv
+from .notifications import router as notifications_router
+from .notification_events import assessment_submitted
+from .withdrawals import router as withdrawals_router,lock_active_application
+from .saved_jobs import router as saved_jobs_router
+from .profiles import router as profiles_router
+from .messages import router as messages_router
+from .interviews import router as interviews_router
 from .explanation import explain_cv
+from .cv_comparison import analyze_document, compare_documents
 from .process_history import record_transition, timeline
 from .candidate_tracking import migrate_candidate_ownership, owns_exam
 from .cv_library import owned_cv, metadata as cv_metadata, store_cv, parse_upload, MIME, MAX_FILES, MAX_BYTES
@@ -34,7 +42,7 @@ from .job_workflow import migrate_job_workflow, job_state, snapshot, application
 from .models import Application, Assessment, ExamAnswer, ExamQuestion, Job, User, RecruiterReview, JobRevision, CandidateCV
 from .security import COOKIE, ORIGINS, PRODUCTION, DUMMY_HASH, hash_password, verify_password, current_user, issue_session, rate_principal
 
-STAGES = ("basvuru", "on_eleme", "sinav", "mulakat", "teklif", "elendi")
+STAGES = ("basvuru", "on_eleme", "sinav", "mulakat", "teklif", "elendi", "geri_cekildi")
 
 @asynccontextmanager
 async def lifespan(app):
@@ -46,8 +54,14 @@ async def lifespan(app):
 
 app = FastAPI(title="CvDoJo", version="1.0.0", lifespan=lifespan,
               docs_url=None if PRODUCTION else "/docs", redoc_url=None)
+app.include_router(interviews_router)
+app.include_router(messages_router)
+app.include_router(profiles_router)
+app.include_router(saved_jobs_router)
+app.include_router(withdrawals_router)
+app.include_router(notifications_router)
 app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_credentials=True,
-                   allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Content-Type", "X-CVDoJo-Request"])
+                   allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Content-Type", "X-CVDoJo-Request"])
 app.add_middleware(RequestBodyLimit)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(","))
 
@@ -135,6 +149,17 @@ class CVAnalysisBody(BaseModel):
     model_config=ConfigDict(extra="forbid")
     job_id: StrictInt = Field(ge=1,le=2147483647)
     job_version: StrictInt = Field(ge=1,le=2147483647)
+
+
+class CVComparisonBody(CVAnalysisBody):
+    cv_ids: list[Annotated[StrictInt, Field(ge=1, le=2147483647)]] = Field(min_length=2, max_length=2)
+
+    @field_validator("cv_ids")
+    @classmethod
+    def distinct_documents(cls, values):
+        if values[0] == values[1]:
+            raise ValueError("İki farklı CV seçmelisiniz.")
+        return values
 
 
 class CompareBody(BaseModel):
@@ -400,6 +425,14 @@ async def upload_library_cv(title:str=Form(...,min_length=3,max_length=120),cv:U
     return {"document":cv_metadata(doc),"already_exists":duplicate}
 
 
+@app.post("/candidate/cvs/compare")
+def compare_library_cvs(body:CVComparisonBody,user:dict=Depends(require_candidate),db:Session=Depends(get_db)):
+    documents=[owned_cv(db,user,cv_id) for cv_id in body.cv_ids]
+    job=get_job(db,body.job_id)
+    require_open(job,body.job_version)
+    return compare_documents(documents,snapshot(job,"analysis"))
+
+
 @app.get("/candidate/cvs/{cv_id}")
 def get_library_cv(cv_id:int,user:dict=Depends(require_candidate),db:Session=Depends(get_db)):
     doc=owned_cv(db,user,cv_id)
@@ -429,13 +462,11 @@ def delete_library_cv(cv_id:int,user:dict=Depends(require_candidate),db:Session=
 def analyze_library_cv(cv_id:int,body:CVAnalysisBody,user:dict=Depends(require_candidate),db:Session=Depends(get_db)):
     doc=owned_cv(db,user,cv_id)
     job=get_job(db,body.job_id);require_open(job,body.job_version)
-    result=match_cv(doc.extracted_text,job.description,json.loads(job.skills_json or "[]"))
-    return {**result,"cv_id":doc.id,"cv_title":doc.title,"cv_filename":doc.filename,"job_id":job.id,
-            "job_basis":snapshot(job,"analysis"),"explanation":explain_cv(doc.extracted_text,job.description,json.loads(job.skills_json or "[]"),result)}
+    return analyze_document(doc,snapshot(job,"analysis"))
 
 
 @app.get("/candidate/applications")
-def candidate_applications(stage: Literal["basvuru","on_eleme","sinav","mulakat","teklif","elendi"] | None = None,
+def candidate_applications(stage: Literal["basvuru","on_eleme","sinav","mulakat","teklif","elendi","geri_cekildi"] | None = None,
         before_id: int | None = Query(default=None,gt=0,le=2147483647),limit: int = Query(default=20,ge=1,le=50),
         user: dict = Depends(require_candidate),db: Session = Depends(get_db)):
     query=db.query(Application).options(joinedload(Application.job),joinedload(Application.assessments)).filter(Application.candidate_user_id==user["user_id"])
@@ -696,6 +727,8 @@ def create_exam(application_id: int, user: dict = Depends(require_recruiter), db
     item = db.query(Application).options(joinedload(Application.job)).filter(Application.id == application_id).first()
     if not item or not item.job:
         raise HTTPException(status_code=404, detail="Başvuru bulunamadı")
+    lock_active_application(db,item.id)
+    db.refresh(item)
     existing = (
         db.query(Assessment)
         .options(joinedload(Assessment.questions), joinedload(Assessment.application).joinedload(Application.job))
@@ -821,6 +854,11 @@ def start_exam(exam_id: int, user: dict = Depends(current_user), db: Session = D
     exam = _exam_or_404(exam_id, db)
     if user["role"] != "recruiter" and not owns_exam(exam,user):
         raise HTTPException(404, "Sınav bulunamadı")
+    if exam.application_id is not None:
+        lock_active_application(db,exam.application_id)
+        db.refresh(exam)
+    if exam.status == "cancelled":
+        raise HTTPException(409,"Başvuru geri çekildiği için değerlendirme iptal edildi.")
     if exam.status == "submitted":
         raise HTTPException(status_code=409, detail="Sınav zaten teslim edilmiş")
     if exam.status == "ready":
@@ -835,6 +873,11 @@ def record_tab(exam_id: int, user: dict = Depends(current_user), db: Session = D
     exam = _exam_or_404(exam_id, db)
     if user["role"] != "recruiter" and not owns_exam(exam,user):
         raise HTTPException(404, "Sınav bulunamadı")
+    if exam.application_id is not None:
+        lock_active_application(db,exam.application_id)
+        db.refresh(exam)
+    if exam.status == "cancelled":
+        raise HTTPException(409,"Başvuru geri çekildiği için değerlendirme iptal edildi.")
     if exam.status == "started":
         exam.tab_switches += 1
         db.commit()
@@ -846,6 +889,11 @@ def submit_exam(exam_id: int, body: SubmitBody, user: dict = Depends(current_use
     exam = _exam_or_404(exam_id, db)
     if user["role"] != "recruiter" and not owns_exam(exam,user):
         raise HTTPException(404, "Sınav bulunamadı")
+    if exam.application_id is not None:
+        lock_active_application(db,exam.application_id)
+        db.refresh(exam)
+    if exam.status == "cancelled":
+        raise HTTPException(409,"Başvuru geri çekildiği için değerlendirme iptal edildi.")
     if exam.status == "submitted":
         raise HTTPException(status_code=409, detail="Sınav zaten teslim edilmiş")
     if exam.status != "started" or not exam.started_at:
@@ -889,5 +937,6 @@ def submit_exam(exam_id: int, body: SubmitBody, user: dict = Depends(current_use
     exam.score = round(ratio * 100, 1)
     exam.status = "submitted"
     exam.submitted_at = datetime.utcnow()
+    assessment_submitted(db,exam,user["user_id"])
     db.commit()
     return exam_payload(_exam_or_404(exam_id, db), reveal=True)

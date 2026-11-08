@@ -151,8 +151,44 @@ export const STAGES = [
   { id: "mulakat", label: "Mülakat" },
   { id: "teklif", label: "Teklif" },
   { id: "elendi", label: "Elendi" },
+  { id: "geri_cekildi", label: "Geri çekildi" },
 ] as const;
 
 export function stageLabel(id: string) {
   return STAGES.find((stage) => stage.id === id)?.label ?? id;
 }
+
+export type CVComparison = {
+  job_basis: JobBasis;
+  results: [PrivateCVAnalysis, PrivateCVAnalysis];
+  differences: {score_delta:number;skill_contribution_delta:number;text_contribution_delta:number};
+  skills: {skill:string;left:AnalysisExplanation["skills"][number];right:AnalysisExplanation["skills"][number];change:"new_match"|"removed_match"|"became_direct"|"became_inferred"|"evidence_changed"|"unchanged"}[];
+};
+
+export type InterviewState = {title:string;starts_at:string;ends_at:string;kind:"online"|"onsite"|"phone";location:string;meeting_url:string;instructions:string;status:"scheduled"|"cancelled";version:number};
+export type Interview = InterviewState & {id:number;application_id:number;job_title:string;candidate_name:string;organizer_name:string;updated_at:string};
+export type InterviewInput = {request_id:string;title:string;starts_at:string;duration_minutes:number;kind:InterviewState["kind"];location:string;meeting_url:string;instructions:string};
+export type InterviewChange = InterviewInput & {expected_version:number;reason:string};
+export type InterviewPage = {items:Interview[];next_cursor:number|null};
+export type InterviewAgenda = {items:Interview[];next_offset:number|null};
+export type InterviewHistory = {items:{id:number;action:"scheduled"|"updated"|"cancelled";author_name:string;reason:string;created_at:string;before:Partial<InterviewState>;after:InterviewState}[];next_cursor:number|null};
+
+export type ConversationMessage = {id:number;body:string;sender_name:string;sender_role:Role;is_own:boolean;read_by_me:boolean;read_by_recipient:boolean;created_at:string};
+export type MessagePage = {items:ConversationMessage[];can_send:boolean;older_cursor:number|null;newer_cursor:number|null;receipts:Pick<ConversationMessage,"id"|"read_by_me"|"read_by_recipient">[]};
+
+export type ProfileProject={id:string;title:string;role:string;description:string;technologies:string[];repository_url:string;live_url:string};
+export type ProfileCertificate={id:string;title:string;issuer:string;issued_on:string|null;credential_url:string};
+export type ProfileData={headline:string;location:string;summary:string;github_url:string;portfolio_url:string;share_with_recruiters:boolean;projects:ProfileProject[];certificates:ProfileCertificate[]};
+export type CandidateProfile=ProfileData&{candidate_name:string;version:number;updated_at:string|null};
+export type ApplicationProfile={profile:CandidateProfile|null;reason:"unlinked"|"not_shared"|null};
+
+export type SavedPosition={id:number;job_id:number;saved_at:string;saved_version:number;job:Pick<Job,"id"|"title"|"department"|"level"|"location"|"description"|"skills"|"version">;availability:"published"|"closed"|"unavailable";updated_since_saved:boolean;application:{id:number;stage:string;created_at:string}|null};
+export type SavedPositionPage={items:SavedPosition[];next_cursor:number|null;total_count:number;max_items:number};
+export type SavedPositionView="all"|"not_applied"|"applied"|"unavailable";
+
+export type ApplicationWithdrawal={application_id:number;from_stage:string;stage:"geri_cekildi";reason:string;created_at:string;cancelled_interviews:number;cancelled_exams:number};
+
+export type NotificationKind="message"|"stage"|"interview"|"withdrawal"|"assessment";
+export type InboxNotification={id:number;kind:NotificationKind;title:string;body:string;created_at:string;read_at:string|null;href:string};
+export type NotificationSummary={unread_count:number;latest_id:number};
+export type NotificationPage=NotificationSummary&{items:InboxNotification[];next_cursor:number|null};

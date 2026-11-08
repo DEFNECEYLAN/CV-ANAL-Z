@@ -25,7 +25,7 @@ export default function BoardPage() {
 
   function move(id:number,stage:string) {
     const candidate=rows.find(row=>row.id===id);
-    if(candidate&&candidate.stage!==stage)setMoveTarget({candidate,stage});
+    if(candidate&&candidate.stage!==stage&&candidate.stage!=="geri_cekildi"&&stage!=="geri_cekildi")setMoveTarget({candidate,stage});
   }
   function moved(updated:Application) {
     setRows(current=>current.map(row=>row.id===updated.id?updated:row));setMoveTarget(null);
@@ -91,7 +91,7 @@ export default function BoardPage() {
             key={stage.id}
             aria-label={`${stage.label} aşaması`}
             className="w-64 shrink-0 rounded-3xl bg-sand/70 p-3"
-            onDragOver={(event) => event.preventDefault()}
+            onDragOver={(event) => {if(stage.id!=="geri_cekildi")event.preventDefault();}}
             onDrop={(event) => {
               event.preventDefault();
               const id = Number(event.dataTransfer.getData("text/plain"));
@@ -102,15 +102,16 @@ export default function BoardPage() {
               <h2 className="text-sm">{stage.label}</h2>
               <span className="text-xs text-muted">{visibleRows.filter((row) => row.stage === stage.id).length}</span>
             </header>
+            {stage.id==="geri_cekildi"&&<p className="px-1 py-2 text-[10px] leading-relaxed text-muted">Bu aşamaya adayın geri çekme işlemiyle geçilir.</p>}
             <div className="mt-2 grid gap-2">
               {visibleRows
                 .filter((row) => row.stage === stage.id)
                 .map((row) => (
                   <article
                     key={row.id}
-                    draggable
+                    draggable={row.stage!=="geri_cekildi"}
                     onDragStart={(event) => event.dataTransfer.setData("text/plain", String(row.id))}
-                    className="cursor-grab rounded-2xl border border-line bg-card p-3 active:cursor-grabbing"
+                    className={`rounded-2xl border border-line bg-card p-3 ${row.stage==="geri_cekildi"?"cursor-default":"cursor-grab active:cursor-grabbing"}`}
                   >
                     <label className="comparison-checkbox" draggable={false}><input type="checkbox" checked={selectedIds.includes(row.id)} disabled={comparisonDisabled(row)} onChange={() => toggleComparison(row)} aria-label={`Karşılaştırmaya ekle: ${row.full_name} · başvuru ${row.id}`} /><span>Karşılaştır</span></label>
                     <Link href={`/ik/aday/${row.id}`} className="block">
@@ -129,11 +130,12 @@ export default function BoardPage() {
                     <select
                       id={`stage-${row.id}`}
                       value={row.stage}
+                      disabled={row.stage==="geri_cekildi"}
                       onChange={(event) => move(row.id, event.target.value)}
                       className="mt-1 w-full rounded-xl border border-line bg-paper px-2 py-1 text-xs"
                     >
                       {STAGES.map((item) => (
-                        <option key={item.id} value={item.id}>
+                        <option key={item.id} value={item.id} disabled={item.id==="geri_cekildi"}>
                           {item.label}
                         </option>
                       ))}

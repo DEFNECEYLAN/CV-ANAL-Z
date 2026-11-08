@@ -5,6 +5,7 @@ from datetime import datetime
 from fastapi import HTTPException
 from sqlalchemy import select, union_all, literal, and_, or_
 
+from .notification_events import stage_changed
 from .models import Application, User, StageTransition, RecruiterReview
 
 
@@ -16,6 +17,8 @@ def record_transition(db, item, stage, reason, user, expected_stage, request_id)
             raise HTTPException(409, "Bu işlem anahtarı farklı bir değişiklik için kullanılmış.")
         db.refresh(item)
         return
+    if item.stage == "geri_cekildi":
+        raise HTTPException(409,"Geri çekilen başvuru yeniden aktif bir aşamaya taşınamaz.")
     if item.stage != expected_stage:
         raise HTTPException(409, "Başvurunun aşaması başka bir işlemle değişmiş. Sayfayı yenileyip tekrar deneyin.")
     if item.stage == stage:
@@ -28,6 +31,7 @@ def record_transition(db, item, stage, reason, user, expected_stage, request_id)
         raise HTTPException(409, "Başvurunun aşaması değişmiş. Sayfayı yenileyip tekrar deneyin.")
     db.add(StageTransition(application_id=item.id, author_id=author.id, author_name=author.name,
                            from_stage=expected_stage, to_stage=stage, reason=reason, request_id=str(request_id)))
+    stage_changed(db,item,stage,request_id,author.id)
 
 
 def timeline(db, application_id, cursor, limit):
