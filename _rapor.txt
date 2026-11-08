@@ -1,0 +1,108 @@
+BİLGİSAYAR MÜHENDİSLİĞİ BİTİRME PROJESİ KAPSAM DOKÜM ANI
+Design and Implementation of an Intelligent Recruitment
+Management and Assessment Platform
+Yapay Zeka Tabanlı Akıllı İşe Alım, Dinamik Sınav ve Mülakat Yönetim Platformu Mimari Şartnamesi
+PROGRAM
+Çift Anadal Programı (ÇAP)
+DİSİPLİN
+Bilgisayar Mühendisliği
+DOKÜMAN TİPİ
+Proje Teklifi & Sistem Mimarisi
+1. Proje Özeti ve Problem Tanımı
+Geleneksel insan kaynakları işe alım süreçleri; aday özgeçmişlerinin (CV) manuel taranması, ilan pozisyonuna
+özel nitelikli değerlendirme sınavlarının hazırlanması ve mülakat organizasyonlarının yürütülmesi aşamalarında
+yüksek zaman kaybı, subjektif değerlendirme riskleri ve operasyonel maliyetler yaratmaktadır.
+Bu bitirme projesi kapsamında, işe alım süreçlerini uçtan uca dijitalleştiren ve otomatikleştiren Intelligent
+Recruitment Management and Assessment Platform geliştirilecektir. Platform; yapay zeka destekli Vektör
+Tabanlı CV Parsing ve Eşleştirme Motoru, adayın seviyesine ve pozisyon gereksinimlerine özel Dinamik Sınav
+Üretim Altyapısı ve açık kaynak teknolojilerle entegre Görüntülü Mülakat Yönetim Sistemini tek bir yapıda
+birleştirmektedir.
+Temel Hedef: Aday değerlendirme süresini ortalama %70 oranında azaltmak, insan taraflılığını (bias) minimize
+etmek ve şirketlerin en uygun yeteneğe verilere dayalı karar mekanizmalarıyla ulaşmasını sağlamaktır.
+2. Sistem Modülleri ve Fonksiyonel Gereksinimler
+2.1. AI Tabanlı CV Analiz ve Semantik Eşleştirme Motoru
+Otomatik Metin Çıkarımı ve Ayrıştırma (Parsing): PDF/Docx formatındaki özgeçmişlerin NLP kütüphaneleri
+ve LLM altyapısıyla işlenerek yetenek, deneyim, eğitim ve proje verilerine dönüştürülmesi.
+Vektör Tabanlı Semantik Eşleştirme (Vector Matching): İlan metinleri (Job Description) ile CV içeriklerinin
+gpt-embedding modelleri ve Cosine Similarity algoritmaları kullanılarak semantik skorlanması (0-100 Uyum
+Puanı).
+Yetkinlik Açığı Analizi (Skill Gap Analysis): Adayın aranan pozisyondaki eksik kaldığı teknik ve sosyal
+yetkinliklerinin otomatik raporlanması.
+2.2. Dinamik Sınav ve Otomatik Değerlendirme Modülü
+Adaya Özel Soru Üretimi: Pozisyon seviyesi (Junior, Mid, Senior) ve hedeflenen dikey teknolojilere uygun
+olarak LLM tabanlı çoktan seçmeli, senaryo bazlı ve açık uçlu soruların anlık üretilmesi.
+Kodlama & Sandbox Test Modülü: Yazılımcı pozisyonları için izolasyonlu Docker konteynırlarında çalışan
+canlı kod derleme ve Unit Test doğrulama ortamı.
+Hile Önleme ve Güvenlik: Süreli sınav modülü, sekme değişim takibi ve yanıtların kopya kontrol analizleri.
+Intelligent Recruitment Platform - Proje Şartnamesi 	Sayfa 1 / 3
+
+-- 1 of 3 --
+
+2.3. Açık Kaynaklı Mülakat ve Değerlendirme Modülü
+Canlı Görüşme Entegrasyonu: Open-source Jitsi Meet / WebRTC altyapısı kullanılarak platform içerisinden
+güvenli ve yüksek kaliteli görüntülü mülakat odalarının oluşturulması.
+Transkripsiyon ve Analiz: Mülakat ses kayıtlarının Whisper altyapısıyla metne dökülmesi, anahtar kelime
+takibi ve duygu analizi özetlerinin çıkarılması.
+Değerlendirme Rubriği: İK uzmanlarının ve teknik mülakatçıların standart değerlendirme kriterleri üzerinden
+puanlama yapabilmesi.
+2.4. İK Yönetim Paneli (Recruiter Dashboard)
+Kanban Süreç Yönetimi: Adayların "Başvuru → Ön Eleme → Sınav → Mülakat → Teklif" aşamalarında
+sürükle-bırak yöntemiyle takibi.
+Analitik Raporlama: Departman bazlı işe alım süreleri, sınav başarı dağılımları ve süreç darboğaz analizi.
+3. Teknoloji Yığını (Tech Stack)
+Katman 	Kullanılan Teknolojiler 	Açıklama / Kullanım Amacı
+Frontend 	React, Next.js (TypeScript), Tailwind
+CSS
+Dinamik, hızlı ve SEO dostu kullanıcı ile İK
+yönetim arayüzleri.
+Backend API 	Python (FastAPI) & Node.js (NestJS) AI/NLP işlemleri için Python, iş mantığı ve
+WebSocket servisleri için Node.js.
+Veritabanı 	PostgreSQL, pgvector, Redis 	İlişkisel veriler, semantik vektör aramaları
+ve önbellekleme / kuyruk yönetimi.
+Yapay Zeka / NLP 	OpenAI API, LangChain, Whisper
+Engine
+CV analizi, dinamik soru üretimi ve ses-
+metin dönüşümleri.
+Mülakat & Sandbox 	Jitsi Meet SDK, Docker, WebRTC 	Açık kaynak görüntülü görüşme ve izole
+kod çalıştırma ortamı.
+4. Veritabanı Varlık Şeması (Entity Relationship Overview)
+Platformun temel veri yapısı aşağıdaki ana varlıklar etrafında kurgulanmıştır:
+Users & Candidates: Kimlik doğrulama, aday profilleri ve özgeçmiş vektör verileri.
+Job Openings: İlan gereksinimleri, aranan yetkinlikler ve ağırlıklı eşleştirme kriterleri.
+Assessments & Questions: Oluşturulan dinamik sınavlar, soru havuzları ve aday yanıt skorları.
+Interviews & Notes: Mülakat randevuları, canlı görüşme odaları ve mülakatçı değerlendirme formları.
+5. Proje İş Planı ve Dönemsel Kapsam Dağılımı (Bitirme 1 & Bitirme 2)
+Proje, akademik takvime ve geliştirme süreçlerine uygun olarak iki ana döneme bölünmüştür:
+Intelligent Recruitment Platform - Proje Şartnamesi 	Sayfa 2 / 3
+
+-- 2 of 3 --
+
+5.1. Bitirme 1 (İlk Dönem - Temel Altyapı ve MVP)
+Mimarî & Veritabanı: Sistem mimarisinin çizilmesi, PostgreSQL veritabanı şemasının ve API uç noktalarının
+tasarımı.
+Arayüz (UI/UX): İK Yönetim Paneli ve Aday Başvuru ekranlarının prototip/frontend kodlaması.
+Temel AI Entegrasyonu: PDF/Word formatındaki CV'lerin metne dökülmesi ve Temel Vektör Tabanlı
+Eşleştirme (Cosine Similarity) modülünün çalışır hale getirilmesi.
+Çıktı: Temel seviyede aday ekleyen, CV analizi yapıp skorlayan çalışan MVP sistem ve Ara Rapor.
+5.2. Bitirme 2 (İkinci Dönem - İleri Seviye Modüller & Tam Entegrasyon)
+Dinamik Sınav & Docker Sandbox: LLM ile adaya özel dinamik soru üretimi ve yazılımcı adayları için izole
+Docker konteynırlarında canlı kod çalıştırma ortamı.
+Görüntülü Mülakat Entegrasyonu: Jitsi Meet / WebRTC altyapısının sisteme gömülmesi, mülakat
+transkripsiyonu ve Whisper ile metin analizi.
+Anti-Cheating & Güvenlik: Sınav ekranında sekme değişim takibi, süre kısıtlamaları ve kopya kontrol
+mekanizmaları.
+Testler & Canlıya Alma: Performans/Yük testleri, ölçeklenebilirlik analizleri, nihai bitirme tezinin yazımı ve
+sunumu.
+Dönem 	Modül / Odak Noktası 	Tamamlanma Durumu
+Bitirme
+1
+Sistem Mimarisi, DB Tasarımı, UI/UX, CV Parsing & Match Engine 	Güz Dönemi Hedefi
+Bitirme
+2
+Dinamik Sınav, Docker Code Sandbox, Jitsi Mülakat, Anti-Cheating &
+Testler
+Bahar Dönemi
+Hedefi
+Intelligent Recruitment Platform - Proje Şartnamesi 	Sayfa 3 / 3
+
+-- 3 of 3 --

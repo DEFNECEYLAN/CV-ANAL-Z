@@ -9,13 +9,13 @@ const plex = IBM_Plex_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "CvDoJo — Akıllı İşe Alım",
-  description: "CV ayrıştırma, yetkinlik açığı ve mesleğe göre kendini test etme.",
+  title: "CvDoJo | İşe Hazırlık ve Yetkinlik Değerlendirme",
+  description: "Özgeçmiş analizi, yetkinlik gelişimi ve role özel mesleki değerlendirme platformu.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="tr" className={`${plex.variable} h-full`}>
+    <html data-scroll-behavior="smooth" lang="tr" className={`${plex.variable} h-full`}>
       <body className="min-h-full antialiased" style={{ fontFamily: "var(--font-plex), sans-serif" }}>
         {children}
       </body>

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { readSession, writeSession } from "@/lib/api";
+import { api, writeSession } from "@/lib/api";
 import type { Session } from "@/lib/types";
 
 const links = [
@@ -17,12 +17,11 @@ export default function RecruiterLayout({ children }: { children: React.ReactNod
   const [session, setSession] = useState<Session | null>(null);
 
   useEffect(() => {
-    const current = readSession();
-    if (!current || current.role !== "recruiter") {
-      router.replace("/giris");
-      return;
-    }
-    setSession(current);
+    api.me().then(current => {
+      if (current.role !== "recruiter") {router.replace("/giris"); return;}
+      writeSession(current);
+      setSession(current);
+    }).catch(() => router.replace("/giris"));
   }, [router]);
 
   if (!session) {
@@ -30,7 +29,7 @@ export default function RecruiterLayout({ children }: { children: React.ReactNod
   }
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[230px_1fr]">
+    <div className="min-h-screen lg:grid lg:grid-cols-[230px_minmax(0,1fr)]">
       <aside className="flex flex-col border-b border-line bg-card px-5 py-6 lg:min-h-screen lg:border-r lg:border-b-0">
         <Link href="/" className="text-sm font-semibold tracking-tight">
           CvDoJo
@@ -52,7 +51,8 @@ export default function RecruiterLayout({ children }: { children: React.ReactNod
         </nav>
         <button
           type="button"
-          onClick={() => {
+          onClick={async () => {
+            await api.logout();
             writeSession(null);
             router.push("/");
           }}
@@ -61,7 +61,7 @@ export default function RecruiterLayout({ children }: { children: React.ReactNod
           Çıkış
         </button>
       </aside>
-      <div className="px-5 py-6 lg:px-8">{children}</div>
+      <div className="min-w-0 px-5 py-6 lg:px-8">{children}</div>
     </div>
   );
 }

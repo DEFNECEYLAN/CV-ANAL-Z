@@ -1,4 +1,4 @@
-from .matcher import extract_skills
+from .matcher import match_required_skills, canonicalize_required
 
 SOCIAL = ("İletişim", "Takım çalışması", "Problem çözme", "Liderlik")
 
@@ -38,7 +38,9 @@ def _item(skill: str) -> dict:
 
 
 def build_gap(cv_text: str, required: list[str], level: str) -> dict:
-    present = set(extract_skills(cv_text))
+    required = canonicalize_required(required)
+    classification = match_required_skills(cv_text, required + expected_social(level))
+    present = set(classification["matched"])
     technical_required = [skill for skill in required if skill not in SOCIAL]
     social_required = expected_social(level)
     for skill in required:
@@ -56,8 +58,8 @@ def build_gap(cv_text: str, required: list[str], level: str) -> dict:
         tech = ", ".join(item["skill"] for item in technical_missing) or "yok"
         social = ", ".join(item["skill"] for item in social_missing) or "yok"
         narrative = (
-            f"Teknik açık: {tech}. Sosyal açık: {social}. "
-            "Sosyal beklenti, ilan seviyesine göre iletişim, takım çalışması ve problem çözmedir."
+            f"CV’de kanıt bulunamayan teknik gereksinimler: {tech}. Sosyal beklentiler: {social}. "
+            "Sosyal beklentiler ilan seviyesine göre önerilir; puana yalnızca ilanda açıkça arananlar katılır. Metinde bulunmaması adayın bu becerilere sahip olmadığını göstermez."
         )
     return {
         "technical_matched": technical_matched,

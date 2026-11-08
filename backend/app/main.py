@@ -1,87 +1,185 @@
 import json
+from typing import Literal
+from uuid import UUID, uuid4
 from datetime import datetime, timedelta
 from pathlib import Path
 
-import jwt
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
+import secrets
+from threading import Lock
+from time import monotonic
+from collections import OrderedDict
+from contextlib import asynccontextmanager
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, Request, Response, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
-from sqlalchemy import or_
-from sqlalchemy.orm import Session, joinedload
+from pydantic import BaseModel, EmailStr, Field, StrictInt, ConfigDict, model_validator, field_validator
+from sqlalchemy.exc import IntegrityError
+from starlette.responses import JSONResponse
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+import os
+from sqlalchemy import or_, and_
+from sqlalchemy.orm import Session, joinedload, defer
 
 from .cv_parser import extract_text, split_sections
-from .database import SAMPLE_DIR, UPLOAD_DIR, Base, engine, get_db, migrate_assessments
+from .request_limits import RequestBodyLimit
+from .database import UPLOAD_DIR, Base, engine, get_db, migrate_assessments
 from .exam_gen import generate_questions, pack_question
 from .exam_grade import grade
 from .gap import build_gap
 from .matcher import match_cv
-from .models import Application, Assessment, ExamAnswer, ExamQuestion, Job, User
-from .seed import hash_password, seed
+from .explanation import explain_cv
+from .process_history import record_transition, timeline
+from .candidate_tracking import migrate_candidate_ownership, owns_exam
+from .cv_library import owned_cv, metadata as cv_metadata, store_cv, parse_upload, MIME, MAX_FILES, MAX_BYTES
+from .job_workflow import migrate_job_workflow, job_state, snapshot, application_basis, get_job, require_open, lock_open_job, edit_job, save_revision, repeated_revision
+from .models import Application, Assessment, ExamAnswer, ExamQuestion, Job, User, RecruiterReview, JobRevision, CandidateCV
+from .security import COOKIE, ORIGINS, PRODUCTION, DUMMY_HASH, hash_password, verify_password, current_user, issue_session, rate_principal
 
-SECRET = "irmap-bitirme-1-dev-secret"
 STAGES = ("basvuru", "on_eleme", "sinav", "mulakat", "teklif", "elendi")
 
-app = FastAPI(title="CvDoJo", version="0.1.0")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "http://localhost:3001",
-        "http://127.0.0.1:3001",
-    ],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-app.mount("/samples", StaticFiles(directory=SAMPLE_DIR), name="samples")
+@asynccontextmanager
+async def lifespan(app):
+    Base.metadata.create_all(bind=engine)
+    migrate_candidate_ownership(engine)
+    migrate_job_workflow(engine)
+    migrate_assessments()
+    yield
 
+app = FastAPI(title="CvDoJo", version="1.0.0", lifespan=lifespan,
+              docs_url=None if PRODUCTION else "/docs", redoc_url=None)
+app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_credentials=True,
+                   allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Content-Type", "X-CVDoJo-Request"])
+app.add_middleware(RequestBodyLimit)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(","))
+
+# Single-process limits; production reverse proxy must also enforce shared limits.
+_buckets = OrderedDict()
+_rate_lock = Lock()
+_API_RATE_LIMIT = 120
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    if request.method in {"POST", "PATCH", "DELETE", "PUT"}:
+        if request.headers.get("origin") not in (None, *ORIGINS) or request.headers.get("x-cvdojo-request") != "1":
+            return JSONResponse({"detail": "İstek kaynağı doğrulanamadı."}, status_code=403)
+        try:
+            length = int(request.headers.get("content-length", "0"))
+        except ValueError:
+            return JSONResponse({"detail": "Geçersiz istek."}, status_code=400)
+        if length > 6 * 1024 * 1024:
+            return JSONResponse({"detail": "İstek boyutu sınırı aşıldı."}, status_code=413)
+    now = monotonic()
+    is_auth = request.method == "POST" and request.url.path in {"/auth/login", "/auth/register"}
+    principal = "ip:" + (request.client.host if request.client else "unknown") if is_auth else rate_principal(request)
+    key = (principal, "auth" if is_auth else "api")
+    with _rate_lock:
+        count, until = _buckets.get(key, (0, now + 60))
+        if now > until:
+            count, until = 0, now + 60
+        limited = count >= (15 if key[1] == "auth" else _API_RATE_LIMIT)
+        _buckets[key] = (count + 1, until)
+        _buckets.move_to_end(key)
+        while len(_buckets) > 10000:
+            _buckets.popitem(last=False)
+    if limited:
+        return JSONResponse({"detail": "Çok fazla istek. Bir dakika sonra yeniden deneyin."}, status_code=429, headers={"Retry-After": "60"})
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 class LoginBody(BaseModel):
-    email: str
-    password: str
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=128)
+
+class RegisterBody(LoginBody):
+    name: str = Field(min_length=3, max_length=120)
+    password: str = Field(min_length=12, max_length=128)
 
 
 class JobBody(BaseModel):
-    title: str
-    department: str
-    level: str
-    location: str = "İstanbul / Hibrit"
-    description: str
-    skills: list[str]
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    request_id: UUID = Field(default_factory=uuid4)
+    title: str = Field(min_length=3, max_length=180)
+    department: str = Field(min_length=1, max_length=120)
+    level: str = Field(min_length=1, max_length=40)
+    location: str = Field(default="Belirtilmedi", max_length=120)
+    description: str = Field(default="", max_length=12000)
+    skills: list[str] = Field(default_factory=list, max_length=50)
+
+    @field_validator("skills")
+    @classmethod
+    def clean_skills(cls, skills):
+        result=[]
+        for raw in skills:
+            value=raw.strip()
+            if not value or len(value)>80:
+                raise ValueError("Yetkinlikler 1–80 karakter arasında olmalı.")
+            if value.casefold() not in {item.casefold() for item in result}:
+                result.append(value)
+        return result
+
+
+class JobUpdateBody(JobBody):
+    expected_version: StrictInt = Field(ge=1, le=2147483647)
+    status: Literal["draft", "published", "closed"]
+    reason: str = Field(min_length=10,max_length=2000)
+
+
+class CVTitleBody(BaseModel):
+    model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
+    title: str = Field(min_length=3,max_length=120)
+
+
+class CVAnalysisBody(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    job_id: StrictInt = Field(ge=1,le=2147483647)
+    job_version: StrictInt = Field(ge=1,le=2147483647)
+
+
+class CompareBody(BaseModel):
+    application_ids: list[StrictInt] = Field(min_length=2, max_length=3, strict=True)
+
+
+class ReviewBody(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    request_id: UUID
+    note: str = Field(min_length=10, max_length=6000)
+    strengths: str = Field(default="", max_length=2000)
+    verification: str = Field(default="", max_length=2000)
+    decision: Literal["undecided", "advance", "hold", "reject"] = "undecided"
+    rationale: str = Field(default="", max_length=3000)
+
+    @model_validator(mode="after")
+    def require_rationale(self):
+        if self.decision != "undecided" and len(self.rationale) < 10:
+            raise ValueError("Karar için en az 10 karakterlik gerekçe gerekli.")
+        return self
 
 
 class StageBody(BaseModel):
-    stage: str
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    stage: Literal["basvuru", "on_eleme", "sinav", "mulakat", "teklif", "elendi"]
+    expected_stage: Literal["basvuru", "on_eleme", "sinav", "mulakat", "teklif", "elendi"]
+    reason: str = Field(min_length=10, max_length=2000)
+    request_id: UUID
 
 
 class AnswerIn(BaseModel):
     question_id: int
-    body: str
+    body: str = Field(max_length=4000)
 
 
 class SubmitBody(BaseModel):
-    answers: list[AnswerIn]
+    answers: list[AnswerIn] = Field(max_length=30)
 
 
 class SelfExamBody(BaseModel):
-    full_name: str
-    email: str = ""
+    full_name: str = Field(min_length=3, max_length=160)
+    email: EmailStr
 
 
-def _user_from_header(authorization: str | None) -> dict:
-    if not authorization or not authorization.lower().startswith("bearer "):
-        raise HTTPException(status_code=401, detail="Giriş gerekli")
-    token = authorization.split(" ", 1)[1].strip()
-    try:
-        return jwt.decode(token, SECRET, algorithms=["HS256"])
-    except jwt.PyJWTError as exc:
-        raise HTTPException(status_code=401, detail="Oturum geçersiz") from exc
-
-
-def require_recruiter(authorization: str | None = Header(default=None)) -> dict:
-    payload = _user_from_header(authorization)
+def require_recruiter(payload: dict = Depends(current_user)) -> dict:
     if payload.get("role") != "recruiter":
         raise HTTPException(status_code=403, detail="Bu işlem İK paneline özel")
     return payload
@@ -97,23 +195,29 @@ def job_dict(job: Job, application_count: int | None = None) -> dict:
         "description": job.description,
         "skills": json.loads(job.skills_json or "[]"),
         "created_at": job.created_at.isoformat(),
+        "status": job.status, "version": job.version,
+        "updated_at": (job.updated_at or job.created_at).isoformat()+"Z",
     }
     if application_count is not None:
         data["application_count"] = application_count
     return data
 
 
-def application_dict(item: Application) -> dict:
-    required = json.loads(item.job.skills_json or "[]") if item.job else []
-    level = item.job.level if item.job else "Junior"
+def application_dict(item: Application, include_explanation: bool = True) -> dict:
+    basis = application_basis(item)
+    required = basis["skills"]
+    level = basis["level"]
     submitted = [exam for exam in item.assessments if exam.status == "submitted"]
     latest = item.assessments[-1] if item.assessments else None
     exam_score = submitted[-1].score if submitted else None
     composite = round(item.score * 0.6 + exam_score * 0.4, 1) if exam_score is not None else None
+    explanation = explain_cv(item.cv_text or "", basis["description"], required,
+                            {"score": item.score, "skill_score": item.skill_score, "semantic_score": item.semantic_score}) if include_explanation else None
     return {
         "id": item.id,
         "job_id": item.job_id,
-        "job_title": item.job.title if item.job else "",
+        "job_title": basis["title"],
+        "job_basis": basis,
         "full_name": item.full_name,
         "email": item.email,
         "cv_filename": item.cv_filename,
@@ -125,7 +229,11 @@ def application_dict(item: Application) -> dict:
         "matched_skills": json.loads(item.matched_json or "[]"),
         "missing_skills": json.loads(item.missing_json or "[]"),
         "extra_skills": json.loads(item.extra_json or "[]"),
-        "summary": item.summary,
+        "summary": (f"Değerlendirmeye esas ilan koşulları için CV’de {explanation['direct_count']} doğrudan metinsel eşleşme, "
+                    f"{explanation['inferred_count']} ilişkili teknolojiden çıkarım bulundu. "
+                    f"{explanation['missing_count']} gereksinim için CV’de kanıt bulunamadı. "
+                    "Bu sonuç beceri düzeyini doğrulamaz.") if explanation else item.summary,
+        **({"explanation": explanation} if explanation else {}),
         "gap": build_gap(item.cv_text or "", required, level),
         "exam_id": latest.id if latest else None,
         "exam_status": latest.status if latest else None,
@@ -166,7 +274,7 @@ def exam_payload(exam: Assessment, reveal: bool) -> dict:
         "id": exam.id,
         "application_id": exam.application_id,
         "candidate": exam.candidate_name or (exam.application.full_name if exam.application else "Aday"),
-        "job_title": exam.job.title if exam.job else (exam.application.job.title if exam.application and exam.application.job else ""),
+        "job_title": exam.job.title if exam.job else (application_basis(exam.application)["title"] if exam.application else ""),
         "self_test": bool(exam.self_test),
         "level": exam.level,
         "status": exam.status,
@@ -180,55 +288,175 @@ def exam_payload(exam: Assessment, reveal: bool) -> dict:
     }
 
 
-@app.on_event("startup")
-def on_startup() -> None:
-    Base.metadata.create_all(bind=engine)
-    migrate_assessments()
-    session = get_db()
-    db = next(session)
-    try:
-        seed(db)
-    finally:
-        session.close()
-
-
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "irmap"}
-
+    return {"status": "ok", "service": "cvdojo"}
 
 @app.post("/auth/login")
-def login(body: LoginBody, db: Session = Depends(get_db)):
+def login(body: LoginBody, response: Response, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == body.email.lower().strip()).first()
-    if not user or user.password_hash != hash_password(body.password):
-        raise HTTPException(status_code=401, detail="E-posta veya şifre hatalı")
-    token = jwt.encode({"sub": user.email, "role": user.role, "name": user.name}, SECRET, algorithm="HS256")
-    return {"token": token, "role": user.role, "name": user.name, "email": user.email}
+    valid = verify_password(body.password, user.password_hash if user else DUMMY_HASH)
+    if not user or not valid:
+        raise HTTPException(401, "E-posta veya şifre hatalı")
+    return issue_session(user, response, db)
+
+@app.post("/auth/register", status_code=201)
+def register(body: RegisterBody, response: Response, db: Session = Depends(get_db)):
+    user = User(name=body.name.strip(), email=body.email.lower(), password_hash=hash_password(body.password), role="candidate")
+    db.add(user)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Hesap oluşturulamadı. Bilgilerinizi kontrol edin veya giriş yapın.")
+    return issue_session(user, response, db)
+
+@app.get("/auth/me")
+def me(user: dict = Depends(current_user)):
+    return {"token": "", "name": user["name"], "email": user["sub"], "role": user["role"]}
+
+@app.post("/auth/logout")
+def logout(request: Request, response: Response, db: Session = Depends(get_db)):
+    from .models import AuthSession
+    from .security import SECRET
+    import jwt
+    try:
+        payload = jwt.decode(request.cookies.get(COOKIE, ""), SECRET, algorithms=["HS256"], audience="cvdojo")
+        db.query(AuthSession).filter(AuthSession.id == payload.get("jti")).delete()
+        db.commit()
+    except jwt.PyJWTError:
+        pass
+    response.delete_cookie(COOKIE, path="/", secure=PRODUCTION, httponly=True, samesite="strict")
+    return {"ok": True}
 
 
 @app.get("/jobs")
 def list_jobs(db: Session = Depends(get_db)):
-    jobs = db.query(Job).order_by(Job.id.asc()).all()
-    return [job_dict(job, len(job.applications)) for job in jobs]
+    return [job_dict(job) for job in db.query(Job).filter(Job.status=="published").order_by(Job.id.asc()).all()]
+
+
+@app.get("/recruiter/jobs")
+def recruiter_jobs(_: dict = Depends(require_recruiter), db: Session = Depends(get_db)):
+    return [job_dict(job,len(job.applications)) for job in db.query(Job).order_by(Job.id.desc()).all()]
 
 
 @app.post("/jobs")
-def create_job(body: JobBody, _: dict = Depends(require_recruiter), db: Session = Depends(get_db)):
-    skills = [item.strip() for item in body.skills if item.strip()]
-    if len(body.title.strip()) < 3 or len(body.description.strip()) < 20 or not skills:
-        raise HTTPException(status_code=422, detail="Başlık, açıklama ve en az bir yetkinlik gerekli")
-    job = Job(
-        title=body.title.strip(),
-        department=body.department.strip() or "Genel",
-        level=body.level.strip() or "Junior",
-        location=body.location.strip() or "Belirtilmedi",
-        description=body.description.strip(),
-        skills_json=json.dumps(skills, ensure_ascii=False),
-    )
-    db.add(job)
-    db.commit()
-    db.refresh(job)
-    return job_dict(job, 0)
+def create_job(body: JobBody, user: dict = Depends(require_recruiter), db: Session = Depends(get_db)):
+    data=body.model_dump(exclude={"request_id"})
+    repeated=repeated_revision(db,body.request_id,user,{**data,"status":"draft"},"Taslak ilan oluşturuldu.")
+    if repeated:
+        return job_dict(repeated,len(repeated.applications))
+    skills=data.pop("skills")
+    job=Job(**data,skills_json=json.dumps(skills,ensure_ascii=False),status="draft",version=1)
+    db.add(job);db.flush()
+    save_revision(db,job,{},job_state(job),user,"Taslak ilan oluşturuldu.",body.request_id,"created")
+    db.commit();db.refresh(job)
+    return job_dict(job,0)
+
+
+@app.patch("/jobs/{job_id}")
+def update_job(job_id: int,body: JobUpdateBody,user: dict = Depends(require_recruiter),db: Session = Depends(get_db)):
+    job=edit_job(db,get_job(db,job_id),body,user)
+    return job_dict(job,len(job.applications))
+
+
+@app.get("/jobs/{job_id}/history")
+def job_history(job_id: int,before_id: int | None = Query(default=None,gt=0,le=2147483647),limit: int = Query(default=20,ge=1,le=50),
+                _: dict = Depends(require_recruiter),db: Session = Depends(get_db)):
+    get_job(db,job_id)
+    query=db.query(JobRevision).filter(JobRevision.job_id==job_id)
+    if before_id is not None: query=query.filter(JobRevision.id<before_id)
+    rows=query.order_by(JobRevision.id.desc()).limit(limit+1).all()
+    return {"items":[{"id":row.id,"version":row.version,"author_name":row.author_name,"action":row.action,
+             "reason":row.reason,"created_at":row.created_at.isoformat()+"Z", "before":json.loads(row.before_json),"after":json.loads(row.after_json)} for row in rows[:limit]],
+            "next_cursor":rows[limit-1].id if len(rows)>limit else None}
+
+
+def require_candidate(user: dict = Depends(current_user)) -> dict:
+    if user["role"] != "candidate":
+        raise HTTPException(403,"Bu alan aday hesaplarına özeldir.")
+    return user
+
+
+def candidate_application_summary(item: Application) -> dict:
+    basis=application_basis(item)
+    latest=max(item.assessments,key=lambda exam:exam.id,default=None)
+    return {"id":item.id,"job_id":item.job_id,"job_title":basis["title"],"stage":item.stage,
+            "created_at":item.created_at.isoformat()+"Z","score":item.score,
+            "job_status":item.job.status if item.job else "closed",
+            "exam_id":latest.id if latest else None,"exam_status":latest.status if latest else None,
+            "exam_score":latest.score if latest and latest.status=="submitted" else None}
+
+
+@app.get("/candidate/cvs")
+def cv_library(user:dict=Depends(require_candidate),db:Session=Depends(get_db)):
+    rows=db.query(CandidateCV).options(defer(CandidateCV.content),defer(CandidateCV.extracted_text),defer(CandidateCV.sections_json)).filter(CandidateCV.candidate_user_id==user["user_id"]).order_by(CandidateCV.id.desc()).all()
+    return {"items":[cv_metadata(doc) for doc in rows],"used_bytes":sum(doc.byte_size for doc in rows),"max_bytes":MAX_BYTES,"max_files":MAX_FILES}
+
+
+@app.post("/candidate/cvs",status_code=201)
+async def upload_library_cv(title:str=Form(...,min_length=3,max_length=120),cv:UploadFile=File(...),user:dict=Depends(require_candidate),db:Session=Depends(get_db)):
+    doc,duplicate=await store_cv(db,user,title,cv)
+    return {"document":cv_metadata(doc),"already_exists":duplicate}
+
+
+@app.get("/candidate/cvs/{cv_id}")
+def get_library_cv(cv_id:int,user:dict=Depends(require_candidate),db:Session=Depends(get_db)):
+    doc=owned_cv(db,user,cv_id)
+    return {**cv_metadata(doc),"extracted_text":doc.extracted_text,"sections":json.loads(doc.sections_json)}
+
+
+@app.get("/candidate/cvs/{cv_id}/download")
+def download_library_cv(cv_id:int,user:dict=Depends(require_candidate),db:Session=Depends(get_db)):
+    from urllib.parse import quote
+    doc=owned_cv(db,user,cv_id,with_content=True)
+    return Response(content=doc.content,media_type=MIME[Path(doc.filename).suffix],headers={"Content-Disposition":"attachment; filename*=UTF-8''"+quote(doc.filename,safe=""),"Content-Security-Policy":"sandbox","Cache-Control":"no-store"})
+
+
+@app.patch("/candidate/cvs/{cv_id}")
+def rename_library_cv(cv_id:int,body:CVTitleBody,user:dict=Depends(require_candidate),db:Session=Depends(get_db)):
+    doc=owned_cv(db,user,cv_id);doc.title=body.title;db.commit();db.refresh(doc)
+    return cv_metadata(doc)
+
+
+@app.delete("/candidate/cvs/{cv_id}")
+def delete_library_cv(cv_id:int,user:dict=Depends(require_candidate),db:Session=Depends(get_db)):
+    doc=owned_cv(db,user,cv_id);db.delete(doc);db.commit()
+    return {"ok":True}
+
+
+@app.post("/candidate/cvs/{cv_id}/analyze")
+def analyze_library_cv(cv_id:int,body:CVAnalysisBody,user:dict=Depends(require_candidate),db:Session=Depends(get_db)):
+    doc=owned_cv(db,user,cv_id)
+    job=get_job(db,body.job_id);require_open(job,body.job_version)
+    result=match_cv(doc.extracted_text,job.description,json.loads(job.skills_json or "[]"))
+    return {**result,"cv_id":doc.id,"cv_title":doc.title,"cv_filename":doc.filename,"job_id":job.id,
+            "job_basis":snapshot(job,"analysis"),"explanation":explain_cv(doc.extracted_text,job.description,json.loads(job.skills_json or "[]"),result)}
+
+
+@app.get("/candidate/applications")
+def candidate_applications(stage: Literal["basvuru","on_eleme","sinav","mulakat","teklif","elendi"] | None = None,
+        before_id: int | None = Query(default=None,gt=0,le=2147483647),limit: int = Query(default=20,ge=1,le=50),
+        user: dict = Depends(require_candidate),db: Session = Depends(get_db)):
+    query=db.query(Application).options(joinedload(Application.job),joinedload(Application.assessments)).filter(Application.candidate_user_id==user["user_id"])
+    if stage is not None: query=query.filter(Application.stage==stage)
+    if before_id is not None: query=query.filter(Application.id<before_id)
+    rows=query.order_by(Application.id.desc()).limit(limit+1).all()
+    return {"items":[candidate_application_summary(item) for item in rows[:limit]],
+            "next_cursor":rows[limit-1].id if len(rows)>limit else None}
+
+
+@app.get("/candidate/applications/{application_id}")
+def candidate_application(application_id:int,user:dict=Depends(require_candidate),db:Session=Depends(get_db)):
+    if not 0<application_id<=2147483647:
+        raise HTTPException(404,"Başvuru bulunamadı")
+    item=db.query(Application).options(joinedload(Application.job),joinedload(Application.assessments)).filter(Application.id==application_id,Application.candidate_user_id==user["user_id"]).first()
+    if not item: raise HTTPException(404,"Başvuru bulunamadı")
+    detail=application_dict(item)
+    # Explicit candidate projection: internal notes, transition reasons, recruiter
+    # identities and hiring/composite scores never enter this response.
+    public={key:detail[key] for key in ("job_basis","cv_filename","skill_score","semantic_score","summary","matched_skills","missing_skills","extra_skills","explanation")}
+    return {**candidate_application_summary(item),**public}
 
 
 @app.get("/applications")
@@ -239,7 +467,48 @@ def list_applications(_: dict = Depends(require_recruiter), db: Session = Depend
         .order_by(Application.score.desc(), Application.id.desc())
         .all()
     )
-    return [application_dict(item) for item in rows]
+    return [application_dict(item, include_explanation=False) for item in rows]
+
+
+@app.post("/applications/compare")
+def compare_applications(body: CompareBody, _: dict = Depends(require_recruiter), db: Session = Depends(get_db)):
+    ids = body.application_ids
+    if len(set(ids)) != len(ids) or any(item <= 0 or item > 2147483647 for item in ids):
+        raise HTTPException(422, "Karşılaştırma için 2 veya 3 farklı başvuru seçin.")
+    rows = (db.query(Application)
+            .options(joinedload(Application.job), joinedload(Application.assessments))
+            .filter(Application.id.in_(ids)).all())
+    if len(rows) != len(ids):
+        raise HTTPException(404, "Seçilen başvurulardan biri bulunamadı. Seçiminizi yenileyin.")
+    if len({row.job_id for row in rows}) != 1:
+        raise HTTPException(422, "Yalnızca aynı pozisyona yapılan başvurular karşılaştırılabilir.")
+    if len({row.email.strip().lower() for row in rows}) != len(rows):
+        raise HTTPException(422, "Aynı adayın farklı başvurularını birlikte seçemezsiniz.")
+    by_id = {row.id: row for row in rows}
+    ordered = [by_id[item] for item in ids]
+    job = ordered[0].job
+    if not job:
+        raise HTTPException(404, "Pozisyon bulunamadı.")
+    candidates = []
+    for row in ordered:
+        detail = application_dict(row)
+        # Expose only comparison fields; the full CV and contact details stay
+        # on the separately authorized application-detail endpoint.
+        candidate = {key: detail[key] for key in (
+            "id", "full_name", "stage", "score", "skill_score", "semantic_score",
+            "exam_score", "exam_status", "composite_score", "explanation", "job_basis")}
+        topics = []
+        for entry in detail["explanation"]["skills"]:
+            if entry["status"] == "missing":
+                topics.append({"skill": entry["skill"], "reason": "CV’de kanıt bulunamadı",
+                               "question": f"{entry['skill']} kullandığınız bir çalışma veya uygulama örneğini paylaşabilir misiniz?"})
+            elif entry["status"] == "inferred":
+                topics.append({"skill": entry["skill"], "reason": "Eşleşme ilişkili teknolojiden çıkarıldı",
+                               "question": f"{entry['skill']} bilgisini hangi görevlerde ve ne düzeyde kullandığınızı anlatabilir misiniz?"})
+        candidate["interview_topics"] = topics
+        candidates.append(candidate)
+    return {"job": job_dict(job), "candidates": candidates,
+            "skills": list(dict.fromkeys(entry["skill"] for candidate in candidates for entry in candidate["explanation"]["skills"]))}
 
 
 @app.get("/applications/{application_id}")
@@ -250,19 +519,79 @@ def get_application(application_id: int, _: dict = Depends(require_recruiter), d
     return application_dict(item)
 
 
+def _review_dict(review: RecruiterReview) -> dict:
+    return {"id": review.id, "application_id": review.application_id,
+            "author_name": review.author_name, "created_at": review.created_at.isoformat() + "Z",
+            "note": review.note, "strengths": review.strengths, "verification": review.verification,
+            "decision": review.decision, "rationale": review.rationale}
+
+
+def _review_application(application_id: int, db: Session):
+    if not 0 < application_id <= 2147483647 or not db.get(Application, application_id):
+        raise HTTPException(404, "Başvuru bulunamadı")
+
+
+@app.get("/applications/{application_id}/reviews")
+def list_reviews(application_id: int, before_id: int | None = Query(default=None, gt=0, le=2147483647),
+                 limit: int = Query(default=20, ge=1, le=50),
+                 _: dict = Depends(require_recruiter), db: Session = Depends(get_db)):
+    _review_application(application_id, db)
+    query = db.query(RecruiterReview).filter(RecruiterReview.application_id == application_id)
+    if before_id is not None:
+        query = query.filter(RecruiterReview.id < before_id)
+    rows = query.order_by(RecruiterReview.id.desc()).limit(limit + 1).all()
+    return {"items": [_review_dict(row) for row in rows[:limit]],
+            "next_cursor": rows[limit - 1].id if len(rows) > limit else None}
+
+
+@app.post("/applications/{application_id}/reviews", status_code=201)
+def create_review(application_id: int, body: ReviewBody,
+                  user: dict = Depends(require_recruiter), db: Session = Depends(get_db)):
+    _review_application(application_id, db)
+    author = db.query(User).filter(User.email == user["sub"]).one()
+    fields = {key: getattr(body, key) for key in ("note", "strengths", "verification", "decision", "rationale")}
+    def same_request(existing):
+        if existing.application_id != application_id or existing.author_id != author.id or any(getattr(existing, key) != value for key, value in fields.items()):
+            raise HTTPException(409, "Bu kayıt isteği farklı içerikle kullanılmış. Formu yenileyin.")
+        return _review_dict(existing)
+    existing = db.query(RecruiterReview).filter(RecruiterReview.request_id == str(body.request_id)).first()
+    if existing:
+        return same_request(existing)
+    review = RecruiterReview(application_id=application_id, author_id=author.id, author_name=author.name,
+                             request_id=str(body.request_id), **fields)
+    db.add(review)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        existing = db.query(RecruiterReview).filter(RecruiterReview.request_id == str(body.request_id)).first()
+        if existing:
+            return same_request(existing)
+        raise HTTPException(409, "Kayıt tamamlanamadı. Bilgilerinizi kontrol edip yeniden deneyin.")
+    db.refresh(review)
+    return _review_dict(review)
+
+
+@app.get("/applications/{application_id}/timeline")
+def process_timeline(application_id: int, cursor: str | None = Query(default=None, max_length=512),
+                     limit: int = Query(default=20, ge=1, le=50),
+                     _: dict = Depends(require_recruiter), db: Session = Depends(get_db)):
+    _review_application(application_id, db)
+    return timeline(db, application_id, cursor, limit)
+
+
 @app.patch("/applications/{application_id}/stage")
 def update_stage(
     application_id: int,
     body: StageBody,
-    _: dict = Depends(require_recruiter),
+    user: dict = Depends(require_recruiter),
     db: Session = Depends(get_db),
 ):
-    if body.stage not in STAGES:
-        raise HTTPException(status_code=422, detail="Geçersiz aşama")
+    _review_application(application_id, db)
     item = db.query(Application).options(joinedload(Application.job)).filter(Application.id == application_id).first()
     if not item:
         raise HTTPException(status_code=404, detail="Başvuru bulunamadı")
-    item.stage = body.stage
+    record_transition(db, item, body.stage, body.reason, user, body.expected_stage, body.request_id)
     db.commit()
     db.refresh(item)
     return application_dict(item)
@@ -271,33 +600,42 @@ def update_stage(
 @app.post("/applications")
 async def create_application(
     job_id: int = Form(...),
+    job_version: int = Form(...,ge=1,le=2147483647),
     full_name: str = Form(...),
     email: str = Form(...),
-    cv: UploadFile = File(...),
+    cv: UploadFile | None = File(default=None),
+    cv_id: int | None = Form(default=None,ge=1,le=2147483647),
+    user: dict = Depends(current_user),
     db: Session = Depends(get_db),
 ):
     job = db.query(Job).filter(Job.id == job_id).first()
     if not job:
         raise HTTPException(status_code=404, detail="İlan bulunamadı")
+    if email.strip().lower() != user["sub"]:
+        raise HTTPException(403, "Yalnızca kendi hesabınızla başvuru yapabilirsiniz.")
+    require_open(job,job_version)
     name = full_name.strip()
-    if len(name) < 3 or "@" not in email:
+    if len(name) < 3 or len(name) > 160 or len(email) > 180 or "@" not in email:
         raise HTTPException(status_code=422, detail="Ad ve geçerli bir e-posta gerekli")
 
-    payload = await cv.read()
-    if len(payload) > 5 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="CV dosyası 5 MB sınırını aşıyor")
-    try:
-        text = extract_text(cv.filename or "cv.pdf", payload)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if (cv is None)==(cv_id is None):
+        raise HTTPException(422,"Başvuru için tek bir CV dosyası veya kütüphane belgesi seçin.")
+    if cv_id is not None:
+        document=owned_cv(db,user,cv_id,with_content=True)
+        filename,payload,text=document.filename,document.content,document.extracted_text
+    else:
+        filename,payload,text=await parse_upload(cv)
 
     result = match_cv(text, job.description, json.loads(job.skills_json or "[]"))
-    safe_name = Path(cv.filename or "cv.pdf").name.replace("..", "")
-    stored = UPLOAD_DIR / f"{job.id}_{email.split('@')[0]}_{safe_name}"
+    lock_open_job(db,job.id,job_version)
+    safe_name = filename
+    stored = UPLOAD_DIR / f"{secrets.token_hex(24)}{Path(safe_name).suffix.lower()}"
     stored.write_bytes(payload)
 
     item = Application(
         job_id=job.id,
+        job_snapshot_json=json.dumps(snapshot(job),ensure_ascii=False),
+        candidate_user_id=user["user_id"],
         full_name=name,
         email=email.strip().lower(),
         cv_filename=safe_name,
@@ -322,7 +660,7 @@ async def create_application(
 @app.get("/stats")
 def stats(_: dict = Depends(require_recruiter), db: Session = Depends(get_db)):
     applications = db.query(Application).all()
-    jobs = db.query(Job).count()
+    jobs = db.query(Job).filter(Job.status=="published").count()
     scores = [item.score for item in applications]
     average = round(sum(scores) / len(scores), 1) if scores else 0
     by_stage = {stage: 0 for stage in STAGES}
@@ -354,7 +692,7 @@ def _exam_or_404(exam_id: int, db: Session) -> Assessment:
 
 
 @app.post("/applications/{application_id}/exam")
-def create_exam(application_id: int, _: dict = Depends(require_recruiter), db: Session = Depends(get_db)):
+def create_exam(application_id: int, user: dict = Depends(require_recruiter), db: Session = Depends(get_db)):
     item = db.query(Application).options(joinedload(Application.job)).filter(Application.id == application_id).first()
     if not item or not item.job:
         raise HTTPException(status_code=404, detail="Başvuru bulunamadı")
@@ -368,10 +706,12 @@ def create_exam(application_id: int, _: dict = Depends(require_recruiter), db: S
     if existing:
         return exam_payload(existing, reveal=existing.status == "submitted")
 
-    required = json.loads(item.job.skills_json or "[]")
+    basis=application_basis(item)
+    required = basis["skills"]
     missing = json.loads(item.missing_json or "[]")
-    draft = generate_questions(item.job.title, item.job.level, required, missing)
-    exam = Assessment(application_id=item.id, level=item.job.level, duration_seconds=480, status="ready")
+    draft = generate_questions(basis["title"], basis["level"], required, missing)
+    draft = [q for q in draft if q["kind"] != "code"]
+    exam = Assessment(application_id=item.id, level=basis["level"], duration_seconds=480, status="ready")
     db.add(exam)
     db.flush()
     for index, question in enumerate(draft):
@@ -388,21 +728,26 @@ def create_exam(application_id: int, _: dict = Depends(require_recruiter), db: S
                 points=question["points"],
             )
         )
-    item.stage = "sinav"
+    record_transition(db, item, "sinav", "Başvuruya mesleki değerlendirme atandı.", user, item.stage, uuid4())
     db.commit()
     return exam_payload(_exam_or_404(exam.id, db), reveal=False)
 
 
 @app.post("/jobs/{job_id}/exam")
-def start_self_exam(job_id: int, body: SelfExamBody, db: Session = Depends(get_db)):
+def start_self_exam(job_id: int, body: SelfExamBody, user: dict = Depends(current_user), db: Session = Depends(get_db)):
     job = db.query(Job).filter(Job.id == job_id).first()
     if not job:
         raise HTTPException(status_code=404, detail="İlan bulunamadı")
+    require_open(job)
+    lock_open_job(db,job.id,job.version)
+    if body.email.strip().lower() != user["sub"]:
+        raise HTTPException(403, "Sınav yalnızca kendi hesabınız için oluşturulabilir.")
     name = body.full_name.strip()
     if len(name) < 3:
         raise HTTPException(status_code=422, detail="Ad soyad gerekli")
     required = json.loads(job.skills_json or "[]")
     draft = generate_questions(job.title, job.level, required, [], self_test=True)
+    draft = [q for q in draft if q["kind"] != "code"]
     exam = Assessment(
         application_id=None,
         job_id=job.id,
@@ -434,19 +779,19 @@ def start_self_exam(job_id: int, body: SelfExamBody, db: Session = Depends(get_d
 
 
 @app.get("/exams")
-def exams_for_email(email: str, db: Session = Depends(get_db)):
-    address = email.strip().lower()
+def exams_for_email(email: str, user: dict = Depends(current_user), db: Session = Depends(get_db)):
+    address = user["sub"]
     rows = (
         db.query(Assessment)
         .outerjoin(Application)
         .options(joinedload(Assessment.application).joinedload(Application.job), joinedload(Assessment.job))
-        .filter(or_(Application.email == address, Assessment.candidate_email == address))
+        .filter(or_(Application.candidate_user_id == user["user_id"], and_(Assessment.application_id.is_(None), Assessment.candidate_email == address)))
         .order_by(Assessment.id.desc())
         .all()
     )
     payload = []
     for exam in rows:
-        title = exam.job.title if exam.job else (exam.application.job.title if exam.application and exam.application.job else "")
+        title = exam.job.title if exam.job else (application_basis(exam.application)["title"] if exam.application else "")
         payload.append(
             {
                 "id": exam.id,
@@ -459,8 +804,10 @@ def exams_for_email(email: str, db: Session = Depends(get_db)):
 
 
 @app.get("/exams/{exam_id}")
-def get_exam(exam_id: int, db: Session = Depends(get_db)):
+def get_exam(exam_id: int, user: dict = Depends(current_user), db: Session = Depends(get_db)):
     exam = _exam_or_404(exam_id, db)
+    if user["role"] != "recruiter" and not owns_exam(exam,user):
+        raise HTTPException(404, "Sınav bulunamadı")
     return exam_payload(exam, reveal=exam.status == "submitted")
 
 
@@ -470,8 +817,10 @@ def review_exam(exam_id: int, _: dict = Depends(require_recruiter), db: Session 
 
 
 @app.post("/exams/{exam_id}/start")
-def start_exam(exam_id: int, db: Session = Depends(get_db)):
+def start_exam(exam_id: int, user: dict = Depends(current_user), db: Session = Depends(get_db)):
     exam = _exam_or_404(exam_id, db)
+    if user["role"] != "recruiter" and not owns_exam(exam,user):
+        raise HTTPException(404, "Sınav bulunamadı")
     if exam.status == "submitted":
         raise HTTPException(status_code=409, detail="Sınav zaten teslim edilmiş")
     if exam.status == "ready":
@@ -482,8 +831,10 @@ def start_exam(exam_id: int, db: Session = Depends(get_db)):
 
 
 @app.post("/exams/{exam_id}/tab")
-def record_tab(exam_id: int, db: Session = Depends(get_db)):
+def record_tab(exam_id: int, user: dict = Depends(current_user), db: Session = Depends(get_db)):
     exam = _exam_or_404(exam_id, db)
+    if user["role"] != "recruiter" and not owns_exam(exam,user):
+        raise HTTPException(404, "Sınav bulunamadı")
     if exam.status == "started":
         exam.tab_switches += 1
         db.commit()
@@ -491,13 +842,22 @@ def record_tab(exam_id: int, db: Session = Depends(get_db)):
 
 
 @app.post("/exams/{exam_id}/submit")
-def submit_exam(exam_id: int, body: SubmitBody, db: Session = Depends(get_db)):
+def submit_exam(exam_id: int, body: SubmitBody, user: dict = Depends(current_user), db: Session = Depends(get_db)):
     exam = _exam_or_404(exam_id, db)
+    if user["role"] != "recruiter" and not owns_exam(exam,user):
+        raise HTTPException(404, "Sınav bulunamadı")
     if exam.status == "submitted":
         raise HTTPException(status_code=409, detail="Sınav zaten teslim edilmiş")
     if exam.status != "started" or not exam.started_at:
         raise HTTPException(status_code=409, detail="Sınav başlamadan teslim edilemez")
 
+    if (datetime.utcnow() - exam.started_at).total_seconds() > exam.duration_seconds + 15:
+        raise HTTPException(409, "Sınav teslim süresi doldu.")
+    ids = [answer.question_id for answer in body.answers]
+    if len(ids) != len(set(ids)) or set(ids) - {q.id for q in exam.questions}:
+        raise HTTPException(422, "Geçersiz soru listesi.")
+    if any(q.kind == "code" for q in exam.questions):
+        raise HTTPException(409, "Bu değerlendirme yalıtılmış kod servisi gerektiriyor. İK ekibine başvurun.")
     earned = 0.0
     possible = 0
     for question in exam.questions:

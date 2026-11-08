@@ -1,108 +1,46 @@
 import Link from "next/link";
-import { HiringScene } from "@/components/HiringScene";
 
-const modules = [
-  {
-    title: "CV analizi",
-    text: "PDF ve Word özgeçmişten yetkinlik, deneyim ve eğitim ayrılır. İlanla uyum 0-100 puanlanır.",
-    icon: "cv",
-  },
-  {
-    title: "Yetkinlik açığı",
-    text: "Eksik teknik ve sosyal beceriler ayrı raporlanır. Her biri için kısa bir çalışma önerisi verilir.",
-    icon: "gap",
-  },
-  {
-    title: "Meslek sınavı",
-    text: "Aday seçtiği role göre süreli sınava girer. Çoktan seçmeli, senaryo ve kod soruları otomatik puanlanır.",
-    icon: "exam",
-  },
+const steps = [
+  ["01", "Rolü belirleyin", "Pozisyonun gerektirdiği becerileri ve deneyim seviyesini inceleyin."],
+  ["02", "Özgeçmişi değerlendirin", "CV içeriğini pozisyonla karşılaştırın; eşleşen ve gelişime açık yetkinlikleri görün."],
+  ["03", "Hazırlığınızı ölçün", "Süreli mesleki değerlendirmeyi tamamlayın ve sonuçlarınızı inceleyin."],
 ];
-
-function ModuleIcon({ kind }: { kind: string }) {
-  if (kind === "cv") {
-    return (
-      <svg viewBox="0 0 48 48" className="icon-bob h-10 w-10" aria-hidden>
-        <rect x="10" y="6" width="22" height="30" rx="2" fill="#fff" stroke="#1f4e79" />
-        <rect x="16" y="10" width="16" height="28" rx="2" fill="#fff" stroke="#1c2430" />
-        <rect x="20" y="16" width="8" height="2" fill="#1f4e79" />
-        <rect x="20" y="21" width="10" height="2" fill="#d5dce3" />
-        <rect x="20" y="25" width="8" height="2" fill="#d5dce3" />
-        <path d="M22 32l2 2 5-6" fill="none" stroke="#1f4e79" strokeWidth="1.6" />
-      </svg>
-    );
-  }
-  if (kind === "gap") {
-    return (
-      <svg viewBox="0 0 48 48" className="h-10 w-10" aria-hidden>
-        <rect className="bar bar-1" x="10" y="26" width="6" height="12" fill="#1f4e79" />
-        <rect className="bar bar-2" x="20" y="18" width="6" height="20" fill="#1f4e79" />
-        <rect className="bar bar-3" x="30" y="22" width="6" height="16" fill="#8a5a12" />
-      </svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 48 48" className="h-10 w-10" aria-hidden>
-      <circle cx="24" cy="24" r="12" fill="none" stroke="#1c2430" strokeWidth="1.6" />
-      <path className="clock-hand" d="M24 24V16" fill="none" stroke="#1f4e79" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  );
-}
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen">
-      <header className="border-b border-line bg-card">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-3">
-          <Link href="/" className="text-sm font-semibold tracking-tight">
-            CvDoJo
-          </Link>
-          <nav className="flex items-center gap-4 text-sm">
-            <Link href="/aday" className="text-muted hover:text-ink">
-              Aday
-            </Link>
-            <Link href="/giris" className="bg-pine px-3 py-1.5 text-white hover:bg-pine-dark">
-              İK girişi
-            </Link>
-          </nav>
-        </div>
+    <div className="portal">
+      <header className="portal-header">
+        <Link href="/" className="wordmark" aria-label="CvDoJo ana sayfa"><span className="brand-symbol">C<span>↗</span></span>CvDoJo<span className="brand-caption">YETKİNLİK PLATFORMU</span></Link>
+        <nav aria-label="Ana gezinme"><a href="#surec" className="quiet-link">Nasıl çalışır?</a><Link href="/aday" className="quiet-link">Pozisyonlar</Link><Link href="/giris" className="portal-button small">Hesabınıza giriş <span aria-hidden>↗</span></Link></nav>
       </header>
 
-      <main className="mx-auto max-w-5xl px-6 py-12">
-        <div className="grid items-center gap-10 lg:grid-cols-2">
-          <div className="rise">
-            <p className="text-sm text-muted">İşe alım ve yetkinlik ölçümü</p>
-            <h1 className="mt-2 max-w-xl text-3xl font-semibold tracking-tight">
-              Özgeçmişi ölçün. Mesleğe göre sınayın.
-            </h1>
-            <p className="mt-4 max-w-xl text-sm leading-6 text-muted">
-              CvDoJo, ilan metni ile CV’yi karşılaştırır, eksik yetkinliği listeler ve adayın seçtiği role göre
-              süreli bir sınav açar. Sonuçlar İK panosunda başvuru aşamasına bağlanır.
-            </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Link href="/aday" className="bg-ink px-4 py-2 text-sm text-white">
-                Kendini test et
-              </Link>
-              <Link href="/giris" className="border border-line bg-card px-4 py-2 text-sm">
-                Aday panosu
-              </Link>
-            </div>
+      <main id="main-content">
+        <section className="portal-hero">
+          <div className="hero-copy">
+            <p className="eyebrow"><span /> KARİYERİNİZİN BİR SONRAKİ ADIMI</p>
+            <h1>Deneyiminizi<br />anlamlandırın.<br /><em>Potansiyelinizi görün.</em></h1>
+            <p className="hero-description">Özgeçmişiniz, hedeflediğiniz rol ve mesleki yetkinlikleriniz. İşe hazırlık sürecinizi tek bir yerde, somut değerlendirmelerle yönetin.</p>
+            <div className="hero-actions"><Link href="/aday" className="portal-button">Pozisyonları inceleyin <span aria-hidden>↗</span></Link><Link href="/giris" className="text-action">İK çalışma alanı <span aria-hidden>→</span></Link></div>
+            <p className="hero-footnote">CV analizi · Yetkinlik gelişimi · Mesleki değerlendirme</p>
           </div>
-          <div className="rise rise-late">
-            <HiringScene />
-          </div>
-        </div>
-
-        <section className="mt-12 grid border border-line bg-card md:grid-cols-3">
-          {modules.map((item) => (
-            <article key={item.title} className="border-b border-line p-5 last:border-b-0 md:border-r md:border-b-0 md:last:border-r-0">
-              <ModuleIcon kind={item.icon} />
-              <h2 className="mt-3 text-sm font-semibold">{item.title}</h2>
-              <p className="mt-2 text-sm leading-6 text-muted">{item.text}</p>
-            </article>
-          ))}
+          <aside className="process-sheet" aria-label="Değerlendirme süreci">
+            <div className="sheet-top"><span>DEĞERLENDİRME ÇERÇEVESİ</span><span>CV / 01</span></div>
+            <div className="sheet-title"><span className="document-mark" aria-hidden>↗</span><div><p>Her deneyimin</p><h2>bir karşılığı var.</h2></div></div>
+            <p className="sheet-description">Bir puanın ötesinde; güçlü yönlerinizi ve gelişim alanlarınızı birlikte değerlendirin.</p>
+            <div className="sheet-row"><span className="sheet-number">01</span><div><h3>Özgeçmiş & pozisyon</h3><p>Deneyim, eğitim ve beceri eşleşmesi</p></div><span aria-hidden>↗</span></div>
+            <div className="sheet-row"><span className="sheet-number">02</span><div><h3>Yetkinlik haritası</h3><p>Karşılanan gereksinimler ve gelişim alanları</p></div><span aria-hidden>↗</span></div>
+            <div className="sheet-row"><span className="sheet-number">03</span><div><h3>Mesleki değerlendirme</h3><p>Role özel sorular ve süreli ölçüm</p></div><span aria-hidden>↗</span></div>
+            <div className="sheet-bottom"><span>DAHA BİLİNÇLİ BİR SONRAKİ ADIM.</span><span aria-hidden>↘</span></div>
+          </aside>
         </section>
+
+        <section id="surec" className="process-section">
+          <div className="section-heading"><p className="eyebrow">SÜREÇ</p><h2>Hedefinizden başlayın.</h2><p>Başvurudan değerlendirmeye, izlenebilir bir yol.</p></div>
+          <div className="process-columns">{steps.map(([number,title,text]) => <article key={number}><span className="step-number">{number}</span><h3>{title}</h3><p>{text}</p></article>)}</div>
+        </section>
+        <section className="recruiter-strip"><div><p className="eyebrow">İNSAN KAYNAKLARI İÇİN</p><h2>Adayları aynı çerçevede değerlendirin.</h2><p>İlanları, CV uyumunu ve değerlendirme sonuçlarını başvuru aşamalarıyla birlikte takip edin.</p></div><Link href="/giris" className="portal-button outline">İK paneline giriş <span aria-hidden>↗</span></Link></section>
       </main>
+      <footer className="portal-footer"><Link href="/" className="wordmark">CvDoJo</Link><p>İşe hazırlık ve yetkinlik değerlendirme platformu</p><span>Analizler karar destek amacı taşır.</span></footer>
     </div>
   );
 }

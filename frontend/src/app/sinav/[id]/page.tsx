@@ -130,7 +130,7 @@ export default function ExamPage() {
         <div className="mt-8 rounded-[28px] border border-line bg-card p-6">
           <p className="text-sm leading-relaxed">
             {paper.questions.length} soru, {Math.round(paper.duration_seconds / 60)} dakika. Sorular pozisyon
-            seviyesine ve CV’de görünen açığa göre kuruldu. Kod sorusu, dış kütüphane kapalı kısa testlerle çalışır.
+            seviyesine ve gereken yetkinliklere göre hazırlanır. Sonuçlar otomatik değerlendirme ölçütlerine dayanır; nihai işe alım kararı insan kaynakları ekibine aittir.
           </p>
           <button
             type="button"

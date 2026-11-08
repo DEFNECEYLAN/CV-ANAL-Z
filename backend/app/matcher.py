@@ -148,7 +148,7 @@ def _semantic_score(job_text: str, cv_text: str) -> float:
     return max(0.0, min(1.0, value))
 
 
-def match_cv(cv_text: str, description: str, required_skills: list[str]) -> dict:
+def match_required_skills(cv_text: str, required_skills: list[str]) -> dict:
     required = canonicalize_required(required_skills)
     present = extract_skills(cv_text)
     expanded = expand_skills(present)
@@ -164,6 +164,13 @@ def match_cv(cv_text: str, description: str, required_skills: list[str]) -> dict
         else:
             missing.append(skill)
 
+    return {"required": required, "present": present, "matched": matched, "missing": missing}
+
+
+def match_cv(cv_text: str, description: str, required_skills: list[str]) -> dict:
+    classification = match_required_skills(cv_text, required_skills)
+    required, present = classification["required"], classification["present"]
+    matched, missing = classification["matched"], classification["missing"]
     skill_ratio = (len(matched) / len(required)) if required else 0.0
     job_text = f"{description}\n{' '.join(required)}"
     semantic = _semantic_score(job_text, cv_text)
@@ -175,14 +182,15 @@ def match_cv(cv_text: str, description: str, required_skills: list[str]) -> dict
     if score >= 80:
         tone = "Pozisyonla güçlü bir örtüşme var."
     elif score >= 60:
-        tone = "Pozisyonla kısmi bir örtüşme var; eksik yetkinlikler kapanırsa ilerletilebilir."
+        tone = "CV metni ile pozisyon gereksinimleri arasında kısmi bir örtüşme var."
     else:
         tone = "Aranan yetkinliklerin önemli bir kısmı CV'de görünmüyor."
 
-    gap = ", ".join(missing[:4]) if missing else "belirgin bir yetkinlik açığı yok"
+    gap = ", ".join(missing[:4]) if missing else "aranan tüm yetkinlikler için metinsel eşleşme bulundu"
     summary = (
         f"{tone} Aranan {len(required)} yetkinliğin {len(matched)} tanesi bulundu. "
-        f"Öne çıkan açık: {gap}."
+        f"CV’de eşleşme bulunamayan gereksinimler: {gap}." if missing else
+        f"{tone} Aranan {len(required)} yetkinliğin {len(matched)} tanesi için metinsel eşleşme bulundu."
     )
 
     return {

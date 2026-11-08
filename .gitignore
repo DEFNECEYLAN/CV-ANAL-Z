@@ -9,3 +9,20 @@ __pycache__/
 frontend/.next/
 .env
 .env.local
+work/
+.pytest_cache/
+frontend/test-results/
+frontend/playwright-report/
+
+# Keep local credentials, documents and runtime artifacts out of source control.
+.env*
+!.env.example
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.key
+*.pem
+*.bak
+*.log

@@ -1,153 +1,28 @@
 "use client";
+import {useEffect,useRef,useState,type FormEvent} from "react";
+import {api} from "@/lib/api";
+import type {Job,JobStatus} from "@/lib/types";
+import {JobHistory} from "@/components/JobHistory";
 
-import { FormEvent, useEffect, useState } from "react";
-import { api, readSession } from "@/lib/api";
-import type { Job } from "@/lib/types";
-
-const empty = {
-  title: "",
-  department: "Mühendislik",
-  level: "Junior",
-  location: "İstanbul / Hibrit",
-  description: "",
-  skillsText: "Python, Git, SQL",
-};
-
-export default function JobsPage() {
-  const [jobs, setJobs] = useState<Job[]>([]);
-  const [form, setForm] = useState(empty);
-  const [error, setError] = useState("");
-  const [pending, setPending] = useState(false);
-
-  useEffect(() => {
-    api.jobs().then(setJobs).catch((err: Error) => setError(err.message));
-  }, []);
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    const session = readSession();
-    if (!session) return;
-    setPending(true);
-    setError("");
-    try {
-      const created = await api.createJob(session.token, {
-        title: form.title,
-        department: form.department,
-        level: form.level,
-        location: form.location,
-        description: form.description,
-        skills: form.skillsText.split(",").map((item) => item.trim()).filter(Boolean),
-      });
-      setJobs((current) => [...current, created]);
-      setForm(empty);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "İlan kaydedilemedi");
-    } finally {
-      setPending(false);
-    }
-  }
-
-  return (
-    <div className="grid gap-8 xl:grid-cols-[1fr_360px]">
-      <section>
-        <h1 className="text-2xl font-semibold tracking-tight">İlanlar</h1>
-        <div className="mt-6 grid gap-3">
-          {jobs.map((job) => (
-            <article key={job.id} className="rounded-3xl border border-line bg-card p-5">
-              <div className="flex items-baseline justify-between gap-3">
-                <h2 className="text-xl">{job.title}</h2>
-                <span className="text-sm text-muted">
-                  {job.level} · {job.application_count ?? 0} başvuru
-                </span>
-              </div>
-              <p className="mt-1 text-sm text-muted">
-                {job.department} · {job.location}
-              </p>
-              <p className="mt-3 text-sm leading-relaxed">{job.description}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {job.skills.map((skill) => (
-                  <span key={skill} className="rounded-full bg-sand px-2.5 py-1 text-xs">
-                    {skill}
-                  </span>
-                ))}
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <form onSubmit={submit} className="h-fit rounded-[28px] border border-line bg-card p-5">
-        <h2 className="font-display text-2xl">Yeni ilan</h2>
-        <label className="mt-4 block text-sm" htmlFor="title">
-          Başlık
-        </label>
-        <input
-          id="title"
-          value={form.title}
-          onChange={(event) => setForm({ ...form, title: event.target.value })}
-          className="mt-2 w-full rounded-2xl border border-line bg-paper px-3 py-2 outline-none focus:border-pine"
-          required
-        />
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          <label className="text-sm">
-            Departman
-            <input
-              value={form.department}
-              onChange={(event) => setForm({ ...form, department: event.target.value })}
-              className="mt-2 w-full rounded-2xl border border-line bg-paper px-3 py-2 outline-none focus:border-pine"
-            />
-          </label>
-          <label className="text-sm">
-            Seviye
-            <select
-              value={form.level}
-              onChange={(event) => setForm({ ...form, level: event.target.value })}
-              className="mt-2 w-full rounded-2xl border border-line bg-paper px-3 py-2"
-            >
-              <option>Junior</option>
-              <option>Mid</option>
-              <option>Senior</option>
-            </select>
-          </label>
-        </div>
-        <label className="mt-3 block text-sm" htmlFor="location">
-          Konum
-        </label>
-        <input
-          id="location"
-          value={form.location}
-          onChange={(event) => setForm({ ...form, location: event.target.value })}
-          className="mt-2 w-full rounded-2xl border border-line bg-paper px-3 py-2 outline-none focus:border-pine"
-        />
-        <label className="mt-3 block text-sm" htmlFor="description">
-          İlan metni
-        </label>
-        <textarea
-          id="description"
-          value={form.description}
-          onChange={(event) => setForm({ ...form, description: event.target.value })}
-          className="mt-2 min-h-28 w-full rounded-2xl border border-line bg-paper px-3 py-2 outline-none focus:border-pine"
-          required
-        />
-        <label className="mt-3 block text-sm" htmlFor="skills">
-          Yetkinlikler (virgülle)
-        </label>
-        <input
-          id="skills"
-          value={form.skillsText}
-          onChange={(event) => setForm({ ...form, skillsText: event.target.value })}
-          className="mt-2 w-full rounded-2xl border border-line bg-paper px-3 py-2 outline-none focus:border-pine"
-          required
-        />
-        {error && <p className="mt-3 text-sm text-coral">{error}</p>}
-        <button
-          type="submit"
-          disabled={pending}
-          className="mt-5 w-full rounded-full bg-pine py-3 text-white hover:bg-pine-dark disabled:opacity-60"
-        >
-          {pending ? "Kaydediliyor…" : "İlanı yayınla"}
-        </button>
-      </form>
-    </div>
-  );
+const empty={title:"",department:"Mühendislik",level:"Junior",location:"İstanbul / Hibrit",description:"",skillsText:"",status:"draft" as JobStatus,reason:""};
+const statuses:Record<JobStatus,string>={draft:"Taslak",published:"Yayında",closed:"Kapalı"};
+export default function JobsPage(){
+ const [jobs,setJobs]=useState<Job[]>([]);const [selected,setSelected]=useState<Job|null>(null);const [form,setForm]=useState(empty);const [filter,setFilter]=useState("all");const [history,setHistory]=useState<number|null>(null);const [error,setError]=useState("");const [message,setMessage]=useState("");const [pending,setPending]=useState(false);const [loading,setLoading]=useState(true);
+ const key=useRef<string|null>(null);const lock=useRef(false);
+ useEffect(()=>{let active=true;api.recruiterJobs().then(rows=>{if(active)setJobs(rows);}).catch((e:Error)=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[]);
+ function choose(job:Job){setSelected(job);setForm({title:job.title,department:job.department,level:job.level,location:job.location,description:job.description,skillsText:job.skills.join(", "),status:job.status,reason:""});key.current=null;setError("");setMessage("");}
+ function change<K extends keyof typeof empty>(field:K,value:(typeof empty)[K]){setForm(old=>({...old,[field]:value}));key.current=null;setError("");setMessage("");}
+ async function refresh(){setPending(true);try{const rows=await api.recruiterJobs();setJobs(rows);const latest=rows.find(job=>job.id===selected?.id);if(latest)choose(latest);setError("");}catch(e){setError(e instanceof Error?e.message:"Liste yüklenemedi.");}finally{setPending(false);}}
+ async function submit(event:FormEvent){event.preventDefault();if(lock.current)return;const skills=form.skillsText.split(",").map(s=>s.trim()).filter(Boolean);if(selected&&form.status==="published"&&(form.description.trim().length<20||!skills.length)){setError("Yayımlamak için en az 20 karakterlik açıklama ve bir yetkinlik gerekli.");return;}if(selected&&form.reason.trim().length<10){setError("Değişiklik için en az 10 karakterlik gerekçe yazın.");return;}lock.current=true;setPending(true);setError("");setMessage("");key.current ??=crypto.randomUUID();try{const body={title:form.title,department:form.department,level:form.level,location:form.location,description:form.description,skills,request_id:key.current};const updated=selected?await api.updateJob(selected.id,{...body,status:form.status,expected_version:selected.version,reason:form.reason}):await api.createJob("",body);setJobs(old=>[updated,...old.filter(job=>job.id!==updated.id)]);choose(updated);setMessage(selected?"İlan güncellendi ve değişiklik geçmişine kaydedildi.":"Taslak kaydedildi. Yayımlamak için ilan durumunu seçip gerekçenizle kaydedin.");}catch(e){setError(e instanceof Error?e.message:"İlan kaydedilemedi.");}finally{lock.current=false;setPending(false);}}
+ const visible=jobs.filter(job=>filter==="all"||job.status===filter);
+ return <div className="job-workflow"><header className="job-page-header"><div><p className="eyebrow">İNSAN KAYNAKLARI · İLAN YÖNETİMİ</p><h1>İlanlar ve yayın süreci</h1><p>Taslakları hazırlayın, yayımlayın ve başvuru süreci tamamlandığında kapatın.</p></div><button type="button" disabled={pending} className="portal-button small" onClick={()=>{setSelected(null);setForm(empty);key.current=null;setError("");setMessage("");}}>Yeni taslak <span aria-hidden>＋</span></button></header>
+ <div className="job-workspace"><section aria-label="Kurum ilanları"><label className="job-filter">Duruma göre filtrele<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Tüm ilanlar ({jobs.length})</option>{Object.entries(statuses).map(([status,label])=><option key={status} value={status}>{label} ({jobs.filter(job=>job.status===status).length})</option>)}</select></label>{loading&&<p role="status" className="job-empty">İlanlar yükleniyor…</p>}{!loading&&visible.length===0&&<p className="job-empty">Bu görünümde ilan bulunmuyor. Yeni bir taslak oluşturabilirsiniz.</p>}<div className="job-list">{visible.map(job=><article key={job.id} className="job-record"><header><h2>{job.title}</h2><span className="job-status" data-status={job.status}>{statuses[job.status]}</span></header><p className="job-record-meta">{job.department} · {job.level} · {job.location}</p><p className="job-record-description">{job.description||"İlan metni henüz eklenmedi."}</p><div className="job-skills">{job.skills.map(skill=><span key={skill}>{skill}</span>)}</div><p className="job-record-meta">Sürüm {job.version} · {job.application_count??0} başvuru</p><div className="job-record-actions"><button disabled={pending} type="button" onClick={()=>choose(job)} aria-label={`${job.title} ilanını düzenle`}>Düzenle ↗</button><button type="button" aria-expanded={history===job.id} onClick={()=>setHistory(current=>current===job.id?null:job.id)} aria-label={`${job.title} değişiklik geçmişi`}>{history===job.id?"Geçmişi kapat":"Değişiklik geçmişi"}</button></div>{history===job.id&&<JobHistory key={`${job.id}-${job.version}`} jobId={job.id}/>}</article>)}</div></section>
+ <form onSubmit={submit} className="job-editor" aria-label="İlan düzenleme formu"><h2>{selected?"İlanı düzenleyin":"Yeni taslak"}</h2><p className="job-editor-intro">{selected?`Sürüm ${selected.version} üzerinden düzenliyorsunuz. Önceki başvuruların koşulları ve puanları korunur.`:"Taslaklar adaylara görünmez. Metin ve yetkinlikleri tamamladıktan sonra yayımlayabilirsiniz."}</p><fieldset disabled={pending}><legend className="sr-only">İlan bilgileri</legend><label htmlFor="job-title">Başlık</label><input id="job-title" value={form.title} onChange={e=>change("title",e.target.value)} minLength={3} maxLength={180} required/>
+ <label htmlFor="job-department">Departman</label><input id="job-department" value={form.department} onChange={e=>change("department",e.target.value)} maxLength={120} required/>
+ <label htmlFor="job-level">Seviye</label><select id="job-level" value={form.level} onChange={e=>change("level",e.target.value)}>{!["Junior","Mid","Senior"].includes(form.level)&&<option>{form.level}</option>}<option>Junior</option><option>Mid</option><option>Senior</option></select>
+ <label htmlFor="job-location">Konum</label><input id="job-location" value={form.location} onChange={e=>change("location",e.target.value)} maxLength={120}/>
+ <label htmlFor="job-description">İlan metni</label><textarea id="job-description" rows={5} value={form.description} onChange={e=>change("description",e.target.value)} maxLength={12000}/>
+ <label htmlFor="job-skills">Yetkinlikler (virgülle)</label><input id="job-skills" value={form.skillsText} onChange={e=>change("skillsText",e.target.value)}/>
+ {selected&&<><label htmlFor="job-status">İlan durumu</label><select id="job-status" value={form.status} onChange={e=>change("status",e.target.value as JobStatus)}><option value="draft" disabled={selected.status!=="draft"}>Taslak</option><option value="published">Yayında</option><option value="closed" disabled={selected.status==="draft"}>Kapalı</option></select><p className="review-field-help">Yayındaki ilanlar yeni başvuru alır. Kapatılan ilanın mevcut başvuruları korunur.</p><label htmlFor="job-reason">Değişiklik gerekçesi</label><textarea id="job-reason" rows={3} value={form.reason} onChange={e=>change("reason",e.target.value)} minLength={10} maxLength={2000} required/></>}
+ <button type="submit" className="portal-button small">{pending?"Kaydediliyor…":selected?"Değişiklikleri kaydet":"Taslağı kaydet"}<span aria-hidden>↗</span></button></fieldset>{error&&<div role="alert" className="review-error"><p>{error}</p><button type="button" disabled={pending} className="underline" onClick={()=>void refresh()}>Kaydedilmemiş değişiklikleri bırakıp güncel listeyi yükle</button></div>}<p role="status" className="review-success">{message}</p></form></div></div>;
 }

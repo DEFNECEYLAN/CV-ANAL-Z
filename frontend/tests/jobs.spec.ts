@@ -1,0 +1,56 @@
+import {execFileSync} from "node:child_process";
+import path from "node:path";
+import {test,expect} from "@playwright/test";
+
+test("draft publication, snapshots, editing and closure preserve prior applications",async({page,browser})=>{
+ test.setTimeout(60000);
+ const script=`
+import sys
+sys.path.insert(0,'../backend')
+from app.database import Base,engine,SessionLocal
+from app.models import User
+from app.security import hash_password
+Base.metadata.create_all(engine)
+with SessionLocal() as db:
+    if not db.query(User).filter(User.email=='jobs-hr@example.com').first():
+        db.add(User(name='İlan Yönetimi İK',email='jobs-hr@example.com',role='recruiter',password_hash=hash_password('Jobs-HR-Password!')))
+        db.commit()
+`;
+ execFileSync(path.resolve("../backend/.venv/Scripts/python.exe"),["-c",script],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"}});
+ const title=`Kurumsal Backend ${Date.now()}`;
+ const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
+ await page.goto("/giris");await page.getByLabel("E-posta adresi").fill("jobs-hr@example.com");await page.getByLabel("Şifre",{exact:true}).fill("Jobs-HR-Password!");await page.getByRole("button",{name:"Giriş yap",exact:true}).click();
+ await expect(page.getByRole("heading",{name:"Aday panosu",exact:true})).toBeVisible();await page.getByRole("link",{name:"İlanlar",exact:true}).click();
+ const editor=page.getByRole("form",{name:"İlan düzenleme formu"});
+ await editor.getByLabel("Başlık",{exact:true}).fill(title);
+ const draftResponse=page.waitForResponse(r=>r.url().endsWith("/api/jobs")&&r.request().method()==="POST");
+ await editor.getByRole("button",{name:"Taslağı kaydet",exact:true}).click();
+ const draft=await (await draftResponse).json();expect(draft.status).toBe("draft");
+ expect((await (await page.request.get("/api/jobs")).json()).some((j:{id:number})=>j.id===draft.id)).toBe(false);
+ await editor.getByLabel("İlan durumu",{exact:true}).selectOption("published");
+ await editor.getByLabel("Değişiklik gerekçesi",{exact:true}).fill("İlanın pozisyon gereksinimleri kontrol edilerek yayıma açılıyor.");
+ await editor.getByRole("button",{name:"Değişiklikleri kaydet",exact:true}).click();
+ await expect(editor.getByRole("alert")).toContainText("en az 20 karakterlik açıklama");
+ await editor.getByLabel("İlan metni",{exact:true}).fill("Python ve SQL ile kurum içi uygulamalar ve backend servisleri geliştirin.");
+ await editor.getByLabel("Yetkinlikler (virgülle)",{exact:true}).fill("Python, SQL");
+ await editor.getByRole("button",{name:"Değişiklikleri kaydet",exact:true}).click();
+ await expect(editor.getByRole("status")).toContainText("İlan güncellendi");
+ const context=await browser.newContext();const candidate=await context.newPage();
+ await candidate.goto("/giris");await candidate.getByRole("button",{name:"Aday hesabı oluşturun",exact:true}).click();await candidate.getByLabel("Ad soyad").fill("İlan Başvuru Adayı");await candidate.getByLabel("E-posta adresi").fill(`job-candidate-${Date.now()}@example.com`);await candidate.getByLabel("Şifre",{exact:true}).fill("Jobs-Candidate-Password!");await candidate.getByRole("button",{name:"Aday hesabı oluştur",exact:true}).click();
+ await candidate.getByRole("button",{name:new RegExp(title)}).click();
+ const cv={name:"ozgecmis.txt",mimeType:"text/plain",buffer:Buffer.from("Python ve SQL ile backend servisleri ve kurum içi uygulamalar geliştirdim.")};
+ await candidate.getByLabel("Özgeçmiş (PDF, DOCX, TXT)").setInputFiles(cv);
+ const appliedResponse=candidate.waitForResponse(r=>r.url().endsWith("/api/applications")&&r.request().method()==="POST");await candidate.getByRole("button",{name:"Analiz et ve başvur",exact:true}).click();const application=await (await appliedResponse).json();expect(application.job_basis.source).toBe("submission");expect(application.job_basis.version).toBe(2);
+ await candidate.getByRole("button",{name:"Özgeçmişi yeniden değerlendir",exact:true}).click();
+ await editor.getByLabel("Yetkinlikler (virgülle)",{exact:true}).fill("Docker");await editor.getByLabel("İlan metni",{exact:true}).fill("Docker kullanarak konteyner uygulamaları ve dağıtım süreçleri yönetin.");await editor.getByLabel("Değişiklik gerekçesi",{exact:true}).fill("Yeni ekip gereksinimleri nedeniyle Docker yetkinliği aranmaya başlandı.");await editor.getByRole("button",{name:"Değişiklikleri kaydet",exact:true}).click();await expect(editor.getByRole("status")).toContainText("İlan güncellendi");
+ const preserved=await (await page.request.get(`/api/applications/${application.id}`)).json();expect(preserved.job_basis).toEqual(application.job_basis);expect(preserved.score).toBe(application.score);expect(preserved.explanation).toEqual(application.explanation);
+ await candidate.getByLabel("Özgeçmiş (PDF, DOCX, TXT)").setInputFiles(cv);await candidate.getByRole("button",{name:"Analiz et ve başvur",exact:true}).click();await expect(candidate.getByText("İlan koşulları güncellendi.",{exact:false})).toBeVisible();
+ await editor.getByLabel("İlan durumu",{exact:true}).selectOption("closed");await editor.getByLabel("Değişiklik gerekçesi",{exact:true}).fill("Başvuru dönemi tamamlandığı için yeni başvurular kapatıldı.");await editor.getByRole("button",{name:"Değişiklikleri kaydet",exact:true}).click();await expect(editor.getByRole("status")).toContainText("İlan güncellendi");
+ await candidate.getByRole("button",{name:"Analiz et ve başvur",exact:true}).click();await expect(candidate.getByText("Bu ilan yeni başvuruya açık değil.",{exact:false})).toBeVisible();
+ expect((await (await candidate.request.get("/api/jobs")).json()).some((j:{id:number})=>j.id===draft.id)).toBe(false);
+ const card=page.locator(".job-record").filter({has:page.getByRole("heading",{name:title,exact:true})});await card.getByRole("button",{name:`${title} değişiklik geçmişi`,exact:true}).click();
+ const history=card.getByRole("region",{name:"İlan değişiklik geçmişi"});await expect(history.getByText("Sürüm 4",{exact:true})).toBeVisible();await expect(history.getByText("Sürüm 1",{exact:true})).toBeVisible();await history.getByText("Değişen alanları göster",{exact:true}).first().click();await expect(history.getByText("Sonra: Kapalı",{exact:true})).toBeVisible();
+ await page.setViewportSize({width:1440,height:1000});await card.screenshot({path:"../work/job-lifecycle-history.png"});await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await editor.screenshot({path:"../work/job-lifecycle-mobile.png"});
+ await page.goto(`/ik/aday/${application.id}`);const basis=page.getByRole("region",{name:"Değerlendirmeye esas ilan koşulları"});await basis.getByText("İlan metnini ve gereksinimleri göster",{exact:true}).click();await expect(basis.getByText("Yetkinlikler: Python, SQL",{exact:true})).toBeVisible();
+ await context.close();expect(errors).toEqual([]);
+});

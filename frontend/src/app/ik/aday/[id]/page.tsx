@@ -3,6 +3,11 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { StageChangeDialog } from "@/components/StageChangeDialog";
+import { ProcessTimeline } from "@/components/ProcessTimeline";
+import { RecruiterReviews } from "@/components/RecruiterReviews";
+import { JobBasisNotice } from "@/components/JobBasisNotice";
+import { AnalysisExplanation } from "@/components/AnalysisExplanation";
 import { ScoreRing } from "@/components/ScoreRing";
 import { api, readSession } from "@/lib/api";
 import { STAGES, type Application } from "@/lib/types";
@@ -17,6 +22,8 @@ const sectionLabels: Record<string, string> = {
 
 export default function CandidateDetailPage() {
   const params = useParams<{ id: string }>();
+  const [moveStage,setMoveStage]=useState<string|null>(null);
+  const [historyRevision,setHistoryRevision]=useState(0);
   const [item, setItem] = useState<Application | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -32,8 +39,9 @@ export default function CandidateDetailPage() {
     if (!session || !item) return;
     setPending(true);
     try {
-      const paper = await api.createExam(session.token, item.id);
-      setItem({ ...item, exam_id: paper.id, exam_status: paper.status, stage: "sinav" });
+      await api.createExam(session.token, item.id);
+      setItem(await api.application(session.token,item.id));
+      setHistoryRevision(value=>value+1);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sınav üretilemedi");
     } finally {
@@ -41,17 +49,12 @@ export default function CandidateDetailPage() {
     }
   }
 
-  async function changeStage(stage: string) {
-    const session = readSession();
-    if (!session || !item) return;
-    setItem(await api.setStage(session.token, item.id, stage));
-  }
-
   if (error) return <p className="text-sm text-coral">{error}</p>;
   if (!item) return <p className="text-sm text-muted">Aday yükleniyor…</p>;
 
   return (
     <div>
+      {moveStage&&<StageChangeDialog candidate={item} stage={moveStage} onSaved={updated=>{setItem(updated);setMoveStage(null);setHistoryRevision(value=>value+1);}} onCancel={()=>setMoveStage(null)} />}
       <Link href="/ik" className="text-sm text-muted">
         Panele dön
       </Link>
@@ -65,7 +68,7 @@ export default function CandidateDetailPage() {
           Aşama
           <select
             value={item.stage}
-            onChange={(event) => changeStage(event.target.value).catch((err: Error) => setError(err.message))}
+            onChange={event=>{if(event.target.value!==item.stage)setMoveStage(event.target.value);}}
             className="mt-2 block rounded-2xl border border-line bg-card px-3 py-2"
           >
             {STAGES.map((stage) => (
@@ -80,7 +83,7 @@ export default function CandidateDetailPage() {
       <div className="mt-6 grid gap-4 lg:grid-cols-[220px_1fr]">
         <article className="flex flex-col items-center rounded-[28px] border border-line bg-card p-5">
           <ScoreRing score={item.score} size={120} />
-          <p className="mt-3 text-sm text-muted">CV uyumu</p>
+          <p className="mt-3 text-sm text-muted">Kayıtlı CV uyumu</p>
           {item.exam_score !== null && (
             <p className="mt-2 text-center text-sm text-muted">
               Sınav {Math.round(item.exam_score)} · birleşik {item.composite_score}
@@ -92,7 +95,7 @@ export default function CandidateDetailPage() {
               <dd className="font-display text-2xl">{item.skill_score}</dd>
             </div>
             <div className="rounded-2xl bg-paper p-2">
-              <dt className="text-muted">TF-IDF</dt>
+              <dt className="text-muted">Metin benzerliği</dt>
               <dd className="font-display text-2xl">{item.semantic_score}</dd>
             </div>
           </dl>
@@ -109,9 +112,9 @@ export default function CandidateDetailPage() {
               </span>
             ))}
           </div>
-          <h3 className="mt-4 text-sm text-muted">Eksik yetkinlikler</h3>
+          <h3 className="mt-4 text-sm text-muted">CV’de kanıt bulunamayan gereksinimler</h3>
           <div className="mt-2 flex flex-wrap gap-2">
-            {item.missing_skills.length === 0 && <span className="text-sm">Açık yok</span>}
+            {item.missing_skills.length === 0 && <span className="text-sm">Tüm gereksinimler için metinsel eşleşme var</span>}
             {item.missing_skills.map((skill) => (
               <span key={skill} className="rounded-full border border-dashed border-coral px-3 py-1 text-sm text-coral">
                 {skill}
@@ -132,6 +135,12 @@ export default function CandidateDetailPage() {
           )}
         </article>
       </div>
+
+      {item.job_basis&&<JobBasisNotice basis={item.job_basis}/>}
+      <ProcessTimeline key={`timeline-${item.id}`} applicationId={item.id} revision={historyRevision} />
+      <RecruiterReviews key={item.id} applicationId={item.id} onSaved={()=>setHistoryRevision(value=>value+1)} />
+
+      {item.explanation && <AnalysisExplanation report={item.explanation} />}
 
       <article className="mt-4 rounded-[28px] border border-line bg-card p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -157,9 +166,9 @@ export default function CandidateDetailPage() {
         </div>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <div>
-            <h3 className="text-sm text-muted">Teknik eksikler</h3>
+            <h3 className="text-sm text-muted">CV’de kanıt bulunamayan teknik gereksinimler</h3>
             <ul className="mt-2 grid gap-2">
-              {item.gap.technical_missing.length === 0 && <li className="text-sm">Açık yok</li>}
+              {item.gap.technical_missing.length === 0 && <li className="text-sm">Tüm gereksinimler için metinsel eşleşme var</li>}
               {item.gap.technical_missing.map((gap) => (
                 <li key={gap.skill} className="rounded-2xl bg-paper px-3 py-2 text-sm">
                   <span className="font-medium text-coral">{gap.skill}</span>
@@ -169,9 +178,9 @@ export default function CandidateDetailPage() {
             </ul>
           </div>
           <div>
-            <h3 className="text-sm text-muted">Sosyal eksikler</h3>
+            <h3 className="text-sm text-muted">CV’de kanıt bulunamayan sosyal beklentiler</h3>
             <ul className="mt-2 grid gap-2">
-              {item.gap.social_missing.length === 0 && <li className="text-sm">Açık yok</li>}
+              {item.gap.social_missing.length === 0 && <li className="text-sm">Tüm gereksinimler için metinsel eşleşme var</li>}
               {item.gap.social_missing.map((gap) => (
                 <li key={gap.skill} className="rounded-2xl bg-paper px-3 py-2 text-sm">
                   <span className="font-medium text-coral">{gap.skill}</span>

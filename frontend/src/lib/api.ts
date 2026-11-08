@@ -1,12 +1,12 @@
-import type { Application, ExamLink, ExamPaper, Job, Session, Stats } from "./types";
+import type { CVDocument, CVLibrary, CVPreview, PrivateCVAnalysis, CandidateApplicationPage, CandidateApplicationDetail, JobInput, JobUpdate, JobHistoryPage, StageChangeInput, TimelinePage, ReviewPage, RecruiterReview, ReviewInput, CandidateComparison, Application, ExamLink, ExamPaper, Job, Session, Stats } from "./types";
 
-export const API = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+export const API = "/api";
 
 const SESSION_KEY = "irmap_session";
 
 export function readSession(): Session | null {
   if (typeof window === "undefined") return null;
-  const raw = localStorage.getItem(SESSION_KEY);
+  const raw = sessionStorage.getItem(SESSION_KEY);
   if (!raw) return null;
   try {
     return JSON.parse(raw) as Session;
@@ -16,21 +16,26 @@ export function readSession(): Session | null {
 }
 
 export function writeSession(session: Session | null) {
-  if (!session) localStorage.removeItem(SESSION_KEY);
-  else localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  if (!session) sessionStorage.removeItem(SESSION_KEY);
+  else sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+}
+
+export class ApiError extends Error {
+  constructor(message:string,public status:number){super(message);this.name="ApiError";}
 }
 
 async function request<T>(path: string, init?: RequestInit, token?: string): Promise<T> {
   const headers = new Headers(init?.headers);
-  if (token) headers.set("Authorization", `Bearer ${token}`);
+  void token;
+  headers.set("X-CVDoJo-Request", "1");
   if (init?.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
   let response: Response;
   try {
-    response = await fetch(`${API}${path}`, { ...init, headers });
+    response = await fetch(`${API}${path}`, { ...init, headers, credentials: "same-origin", cache: "no-store" });
   } catch {
-    throw new Error("API sunucusuna ulaşılamadı. Backend 8000 portunda çalışıyor olmalı.");
+    throw new Error("İşlem şu anda tamamlanamıyor. Lütfen daha sonra tekrar deneyin.");
   }
   if (!response.ok) {
     let detail = "İstek tamamlanamadı";
@@ -40,21 +45,39 @@ async function request<T>(path: string, init?: RequestInit, token?: string): Pro
     } catch {
       detail = response.statusText || detail;
     }
-    throw new Error(detail);
+    throw new ApiError(detail,response.status);
   }
   return response.json() as Promise<T>;
 }
 
 export const api = {
+  me: () => request<Session>("/auth/me"),
+  logout: () => request<{ok: boolean}>("/auth/logout", {method: "POST"}),
+  register: (name: string, email: string, password: string) => request<Session>("/auth/register", {method: "POST", body: JSON.stringify({name, email, password})}),
   login: (email: string, password: string) =>
     request<Session>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
   jobs: () => request<Job[]>("/jobs"),
-  createJob: (token: string, body: Omit<Job, "id" | "created_at" | "application_count">) =>
+  recruiterJobs: () => request<Job[]>("/recruiter/jobs"),
+  jobHistory: (id: number, before?: number) => request<JobHistoryPage>(`/jobs/${id}/history${before ? `?before_id=${before}` : ""}`),
+  updateJob: (id: number, body: JobUpdate) => request<Job>(`/jobs/${id}`,{method:"PATCH",body:JSON.stringify(body)}),
+  createJob: (token: string, body: JobInput) =>
     request<Job>("/jobs", { method: "POST", body: JSON.stringify(body) }, token),
+  myCVs: () => request<CVLibrary>("/candidate/cvs"),
+  uploadCV: (body:FormData) => request<{document:CVDocument;already_exists:boolean}>("/candidate/cvs",{method:"POST",body}),
+  previewCV: (id:number) => request<CVPreview>(`/candidate/cvs/${id}`),
+  renameCV: (id:number,title:string) => request<CVDocument>(`/candidate/cvs/${id}`,{method:"PATCH",body:JSON.stringify({title})}),
+  deleteCV: (id:number) => request<{ok:boolean}>(`/candidate/cvs/${id}`,{method:"DELETE"}),
+  analyzeCV: (id:number,job_id:number,job_version:number) => request<PrivateCVAnalysis>(`/candidate/cvs/${id}/analyze`,{method:"POST",body:JSON.stringify({job_id,job_version})}),
+  myApplications: (stage?: string,before?: number) => {const params=new URLSearchParams();if(stage)params.set("stage",stage);if(before)params.set("before_id",String(before));return request<CandidateApplicationPage>(`/candidate/applications?${params}`);},
+  myApplication: (id:number) => request<CandidateApplicationDetail>(`/candidate/applications/${id}`),
   applications: (token: string) => request<Application[]>("/applications", undefined, token),
+  reviews: (id: number, before?: number) => request<ReviewPage>(`/applications/${id}/reviews${before ? `?before_id=${before}` : ""}`),
+  addReview: (id: number, body: ReviewInput) => request<RecruiterReview>(`/applications/${id}/reviews`, {method: "POST", body: JSON.stringify(body)}),
+  compareApplications: (application_ids: number[]) => request<CandidateComparison>("/applications/compare", {method: "POST", body: JSON.stringify({application_ids})}),
   application: (token: string, id: number) => request<Application>(`/applications/${id}`, undefined, token),
-  setStage: (token: string, id: number, stage: string) =>
-    request<Application>(`/applications/${id}/stage`, { method: "PATCH", body: JSON.stringify({ stage }) }, token),
+  timeline: (id: number, cursor?: string) => request<TimelinePage>(`/applications/${id}/timeline${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`),
+  setStage: (token: string, id: number, body: StageChangeInput) =>
+    request<Application>(`/applications/${id}/stage`, { method: "PATCH", body: JSON.stringify(body) }, token),
   stats: (token: string) => request<Stats>("/stats", undefined, token),
   apply: (form: FormData) => request<Application>("/applications", { method: "POST", body: form }),
   createExam: (token: string, applicationId: number) =>
