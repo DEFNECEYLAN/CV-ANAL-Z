@@ -1,8 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import {CandidateExamList} from "@/components/CandidateExamList";
+import {PositionIcon} from "@/components/PositionIcon";
+import "./positions.css";
 import { useRouter,useSearchParams } from "next/navigation";
-import { Suspense, FormEvent, useEffect, useState } from "react";
+import { Suspense, FormEvent, useEffect, useRef, useState } from "react";
 import { useSavedJobControls } from "@/components/useSavedJobControls";
 import { JobBasisNotice } from "@/components/JobBasisNotice";
 import { AnalysisExplanation } from "@/components/AnalysisExplanation";
@@ -17,6 +20,15 @@ function CandidateWorkspace() {
   const saved=useSavedJobControls();
   const router = useRouter();
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [jobsLoading,setJobsLoading]=useState(true);
+  const [jobsError,setJobsError]=useState("");
+  const [query,setQuery]=useState("");
+  const [department,setDepartment]=useState("");
+  const [level,setLevel]=useState("");
+  const [examsLoading,setExamsLoading]=useState(true);
+  const [examsError,setExamsError]=useState("");
+  const [examRetry,setExamRetry]=useState(0);
+  const detailRef=useRef<HTMLElement>(null);
   const [selected, setSelected] = useState<Job | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -32,13 +44,34 @@ function CandidateWorkspace() {
   useEffect(() => {
     api.me().then(s => {setName(s.name); setEmail(s.email);}).catch(() => router.replace("/giris"));
     api.myCVs().then(library=>setDocuments(library.items)).catch((e:Error)=>setError(e.message));
-    api.jobs().then(rows=>{setJobs(rows);if(requestedJob){const selectedJob=rows.find(item=>String(item.id)===requestedJob);setSelected(selectedJob||null);if(!selectedJob)setError("Seçtiğiniz ilan şu anda yayında değil. Diğer açık pozisyonları inceleyebilirsiniz.");}}).catch((err: Error) => setError(err.message));
+    let active=true;
+    api.jobs().then(rows=>{if(!active)return;setJobs(rows);setJobsError("");if(requestedJob){const selectedJob=rows.find(item=>String(item.id)===requestedJob);setSelected(selectedJob||null);if(!selectedJob)setError("Seçtiğiniz ilan şu anda yayında değil. Diğer açık pozisyonları inceleyebilirsiniz.");}}).catch((err:Error)=>{if(active)setJobsError(err.message);}).finally(()=>{if(active)setJobsLoading(false);});
+    return()=>{active=false;};
   }, [router,requestedJob]);
 
   useEffect(() => {
     if (!email.includes("@")) return;
-    api.examsFor(email).then(setExams).catch(() => setExams([]));
-  }, [email]);
+    let active=true;
+    api.examsFor(email).then(rows=>{if(active){setExams(rows);setExamsError("");}}).catch((err:Error)=>{if(active)setExamsError(err.message);}).finally(()=>{if(active)setExamsLoading(false);});
+    return()=>{active=false;};
+  }, [email,examRetry]);
+
+  const departments=[...new Set(jobs.map(job=>job.department).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"tr"));
+  const levels=[...new Set(jobs.map(job=>job.level).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"tr"));
+  const search=query.trim().toLocaleLowerCase("tr");
+  const visibleJobs=jobs.filter(job=>(!department||job.department===department)&&(!level||job.level===level)&&(!search||[job.title,job.department,job.location,...job.skills].join(" ").toLocaleLowerCase("tr").includes(search)));
+  const filtersActive=Boolean(query||department||level);
+  function clearFilters(){setQuery("");setDepartment("");setLevel("");}
+  async function refreshJobs(){
+    setJobsLoading(true);setJobsError("");
+    try{const rows=await api.jobs();setJobs(rows);setSelected(null);setResult(null);setError("");clearFilters();}
+    catch(err){setJobsError(err instanceof Error?err.message:"İlanlar alınamadı.");}
+    finally{setJobsLoading(false);}
+  }
+  function chooseJob(job:Job){
+    setSelected(job);setResult(null);setError("");
+    if(window.matchMedia("(max-width: 900px)").matches)requestAnimationFrame(()=>{detailRef.current?.focus({preventScroll:true});detailRef.current?.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});});
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -63,68 +96,43 @@ function CandidateWorkspace() {
 
   return (
     <div className="candidate-positions">
-      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_0.9fr]">
-        <section>
-          <p className="text-sm text-muted">AÇIK POZİSYONLAR</p>
-          <button type="button" className="mt-3 text-xs text-pine underline" onClick={()=>{api.jobs().then(rows=>{setJobs(rows);setSelected(null);setResult(null);setError("");}).catch((e:Error)=>setError(e.message));}}>İlan listesini yenile</button>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight">Bir sonraki adımınız için rol seçin.</h1>
-          <div className="positions-saved-intro"><Link href="/aday/kaydedilenler">Kaydettiğim ilanlar ↗</Link><p>İlanları daha sonra incelemek için kaydedebilirsiniz.</p></div>
+      <header className="positions-heading"><div><p className="eyebrow">ADAY ÇALIŞMA ALANI / POZİSYONLAR</p><h1>Bir sonraki adımınız için rol seçin.</h1><p>İlan koşullarını inceleyin, CV’nizle karşılaştırın ve hazır olduğunuzda başvurun.</p></div><Link href="/aday/kaydedilenler" className="positions-saved-link">Kaydettiğim ilanlar ↗</Link></header>
+      <div className="positions-toolbar" role="search" aria-label="Pozisyon ara ve filtrele">
+        <div className="positions-search"><label htmlFor="position-query">Pozisyon veya yetkinlik</label><div><PositionIcon kind="search"/><input id="position-query" type="search" placeholder="Örn. Backend, Python, İstanbul" value={query} onChange={event=>setQuery(event.target.value)}/></div></div>
+        <div><label htmlFor="position-department">Departman</label><select id="position-department" value={department} onChange={event=>setDepartment(event.target.value)}><option value="">Tüm departmanlar</option>{departments.map(value=><option key={value}>{value}</option>)}</select></div>
+        <div><label htmlFor="position-level">Deneyim seviyesi</label><select id="position-level" value={level} onChange={event=>setLevel(event.target.value)}><option value="">Tüm seviyeler</option>{levels.map(value=><option key={value}>{value}</option>)}</select></div>
+      </div>
+      <div className="positions-workspace">
+        <section className="positions-list-section" aria-label="Açık pozisyonlar" aria-busy={jobsLoading}>
+          <div className="positions-list-heading"><p role="status">{jobsLoading?"İlanlar yükleniyor…":jobsError?"İlan listesi güncellenemedi":<><strong>{visibleJobs.length}</strong> açık pozisyon{filtersActive&&<span> / {jobs.length} ilan içinde</span>}</>}</p><button type="button" onClick={()=>void refreshJobs()} disabled={jobsLoading}><PositionIcon kind="refresh"/>{jobsLoading?"Yükleniyor…":"İlan listesini yenile"}</button></div>
+          {filtersActive&&<div className="positions-filter-summary"><span>Arama ve filtreler uygulanıyor.</span><button type="button" onClick={clearFilters}>Filtreleri temizle</button></div>}
+          {jobsError&&<p role="alert" className="positions-alert">{jobsError}</p>}
           {saved.error&&<div className="position-save-error" role="alert"><p>{saved.error}</p><button type="button" onClick={saved.reload}>Kayıt durumunu yenile</button></div>}
-          <p role="status" className="review-success">{saved.notice}</p>
-          {exams.length > 0 && (
-            <div className="mt-4 rounded-2xl border border-line bg-card p-4 text-sm">
-              <p className="text-muted">Bu e-postaya tanımlı sınav</p>
-              {exams.map((exam) => (
-                <Link key={exam.id} href={`/sinav/${exam.id}`} className="mt-2 block underline">
-                  {exam.job_title} · {exam.status === "submitted" ? `puan ${exam.score}` : exam.status==="cancelled"?"iptal edildi":"çöz"}
-                </Link>
-              ))}
-            </div>
-          )}
-          {error && !selected && <p className="mt-4 text-sm text-coral">{error}</p>}
-          {jobs.length === 0 && !error && <p className="mt-6 border border-line bg-card p-5 text-sm text-muted">Şu anda açık pozisyon bulunmuyor. Yeni ilanlar yayımlandığında burada listelenecek.</p>}
-          <div className="mt-6 grid gap-3">
-            {jobs.map((job) => (
-              <article key={job.id} className="position-card" aria-label={job.title} data-selected={selected?.id===job.id}>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelected(job);
-                  setResult(null);setError("");
-                }}
-                className="position-card-open"
-              >
-                <div className="flex items-baseline justify-between gap-3">
-                  <h2 className="text-xl">{job.title}</h2>
-                  <span className="text-sm text-muted">{job.level}</span>
-                </div>
-                <p className="mt-1 text-sm text-muted">
-                  {job.department} · {job.location}
-                </p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {job.skills.map((skill) => (
-                    <span key={skill} className="rounded-full bg-sand px-2.5 py-1 text-xs">
-                      {skill}
-                    </span>
-                  ))}
-                </div>
+          {saved.notice&&<p role="status" className="review-success">{saved.notice}</p>}
+          {error&&!selected&&<p role="alert" className="positions-alert">{error}</p>}
+          {!jobsLoading&&!jobsError&&jobs.length===0&&<div className="positions-list-empty"><PositionIcon kind="role"/><h2>Şu anda açık pozisyon bulunmuyor.</h2><p>Yeni ilanlar yayımlandığında burada listelenecek. CV’nizi bu sırada hazırlayabilirsiniz.</p><Link href="/aday/cvler">CV kütüphaneme git <span aria-hidden="true">↗</span></Link></div>}
+          {!jobsLoading&&jobs.length>0&&visibleJobs.length===0&&<div className="positions-list-empty"><PositionIcon kind="search"/><h2>Aramanızla eşleşen ilan bulunamadı.</h2><p>Farklı bir pozisyon veya yetkinlik arayın ya da filtreleri temizleyin.</p><button type="button" onClick={clearFilters}>Tüm ilanları göster</button></div>}
+          <div className="positions-job-list">
+            {visibleJobs.map(job=><article key={job.id} className="position-card" aria-label={job.title} data-selected={selected?.id===job.id}>
+              <button type="button" onClick={()=>chooseJob(job)} className="position-card-open" aria-pressed={selected?.id===job.id} aria-controls="position-detail">
+                <div className="positions-card-top"><span className="positions-small-icon"><PositionIcon kind="role"/></span><span className="positions-level">{job.level}</span>{selected?.id===job.id&&<span className="positions-selected">Seçili ilan</span>}</div>
+                <h2>{job.title}</h2><p className="positions-job-meta">{job.department} · {job.location}</p>
+                <p className="positions-job-excerpt">{job.description}</p>
+                <div className="positions-skills">{job.skills.slice(0,5).map(skill=><span key={skill}>{skill}</span>)}{job.skills.length>5&&<span>+{job.skills.length-5} yetkinlik</span>}</div>
+                <span className="positions-card-action">{selected?.id===job.id?"İlan detayları açık":"Pozisyonu incele"}<PositionIcon kind="arrow"/></span>
               </button>
-              <div className="position-card-footer"><button type="button" aria-pressed={saved.ids?.has(job.id)||false} disabled={saved.loading||!saved.ids||saved.pendingJob!==null} onClick={()=>void saved.toggle(job.id)}>{saved.pendingJob===job.id?"Kaydediliyor…":saved.ids?.has(job.id)?"Kaydı kaldır":"İlanı kaydet"}</button>{saved.ids?.has(job.id)&&<span>Takip listenizde</span>}</div>
-              </article>
-            ))}
+              <div className="position-card-footer"><button type="button" aria-pressed={saved.ids?.has(job.id)||false} disabled={saved.loading||!saved.ids||saved.pendingJob!==null} onClick={()=>void saved.toggle(job.id)}>{saved.pendingJob===job.id?"Kaydediliyor…":saved.ids?.has(job.id)?"Kaydı kaldır":"İlanı kaydet"}</button><span>{saved.ids?.has(job.id)?"Takip listenizde":"Başvurmadan önce inceleyin"}</span></div>
+            </article>)}
           </div>
         </section>
-
-        <section className="lg:sticky lg:top-6 lg:self-start">
-          {!selected && (
-            <div className="rounded-[28px] border border-dashed border-line bg-card p-8 text-muted">
-              İncelemek istediğiniz pozisyonu seçin. Özgeçmiş analizi ve mesleki değerlendirme seçenekleri burada açılacak.
-            </div>
-          )}
+        <div className="positions-detail-column">
+        <section id="position-detail" className="positions-detail" ref={detailRef} tabIndex={-1} aria-label="Pozisyon detayları">
+          {!selected&&<div className="positions-detail-empty"><span className="positions-detail-kicker">İLAN DETAYLARI</span><div className="positions-empty-document" aria-hidden="true"><PositionIcon kind="document"/><span/><span/><span/></div><h2>Önce size uygun rolü bulun.</h2><p>Bir ilan seçtiğinizde gereksinimleri ve başvuru seçenekleri burada açılır.</p><ol><li><span>01</span>Pozisyonun koşullarını inceleyin.</li><li><span>02</span>CV’nizi seçin veya yükleyin.</li><li><span>03</span>Analiz sonucuyla başvurunuzu takip edin.</li></ol><Link href="/aday/analiz">Başvurmadan CV analizi <PositionIcon kind="arrow"/></Link></div>}
           {selected && !result && (
-            <form onSubmit={submit} className="rounded-[28px] border border-line bg-card p-6">
-              <h2 className="font-display text-3xl">{selected.title}</h2>
+            <form onSubmit={submit} className="positions-application-form">
+              <p className="eyebrow">SEÇTİĞİNİZ POZİSYON</p><h2 className="font-display text-3xl">{selected.title}</h2><p className="positions-detail-meta">{selected.department} · {selected.location} · {selected.level}</p>
               <p className="mt-3 text-sm leading-relaxed text-muted">{selected.description}</p>
+              {selected.skills.length>0&&<div className="positions-detail-skills"><p>Aranan yetkinlikler</p><ul>{selected.skills.map(skill=><li key={skill}>{skill}</li>)}</ul></div>}
               <label className="mt-5 block text-sm" htmlFor="name">
                 Ad soyad
               </label>
@@ -161,7 +169,7 @@ function CandidateWorkspace() {
                       setBusy("");
                     });
                 }}
-                className="mt-5 w-full rounded-full bg-ink py-3 text-paper disabled:opacity-60"
+                className="positions-assessment-button"
               >
                 {busy === "exam" ? "Sınav hazırlanıyor…" : "Mesleki değerlendirmeye geç"}
               </button>
@@ -191,7 +199,7 @@ function CandidateWorkspace() {
             </form>
           )}
           {result && (
-            <div className="rounded-[28px] border border-line bg-card p-6">
+            <div className="positions-analysis-result">
               <div className="flex items-center gap-4">
                 <ScoreRing score={result.score} />
                 <div>
@@ -235,6 +243,8 @@ function CandidateWorkspace() {
             </div>
           )}
         </section>
+        <CandidateExamList exams={exams} loading={examsLoading} error={examsError} onRetry={()=>{setExamsLoading(true);setExamsError("");setExamRetry(value=>value+1);}}/>
+        </div>
       </div>
     </div>
   );

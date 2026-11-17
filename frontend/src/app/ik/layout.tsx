@@ -43,7 +43,8 @@ export default function RecruiterLayout({ children }: { children: React.ReactNod
               <Link
                 key={link.href}
                 href={link.href}
-                className={`rounded-full px-4 py-2 text-sm ${active ? "bg-ink text-paper" : "hover:bg-sand"}`}
+                className={`rounded-full px-4 py-2 text-sm ${active ? "bg-pine text-white" : "hover:bg-sand"}`}
+                aria-current={active ? "page" : undefined}
               >
                 {link.label}
               </Link>

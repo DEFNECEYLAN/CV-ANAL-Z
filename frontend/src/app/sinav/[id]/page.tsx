@@ -139,7 +139,7 @@ export default function ExamPage() {
             type="button"
             onClick={() => begin()}
             disabled={pending}
-            className="mt-6 rounded-full bg-pine px-5 py-3 text-sm text-white disabled:opacity-60"
+            className="mt-6 rounded-full bg-pine px-5 py-3 text-sm text-white hover:bg-pine-dark disabled:opacity-60"
           >
             {pending ? "Başlıyor…" : "Sınava başla"}
           </button>
@@ -196,7 +196,7 @@ export default function ExamPage() {
           type="button"
           onClick={() => submit()}
           disabled={pending}
-          className="mt-6 rounded-full bg-ink px-5 py-3 text-sm text-paper disabled:opacity-60"
+          className="mt-6 rounded-full bg-pine px-5 py-3 text-sm text-white hover:bg-pine-dark disabled:opacity-60"
         >
           {pending ? "Puanlanıyor…" : "Teslim et"}
         </button>
