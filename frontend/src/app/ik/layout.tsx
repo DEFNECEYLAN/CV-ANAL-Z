@@ -1,4 +1,5 @@
 "use client";
+import "./recruiter.css";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -30,20 +31,20 @@ export default function RecruiterLayout({ children }: { children: React.ReactNod
   }
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[230px_minmax(0,1fr)]">
-      <aside className="flex flex-col border-b border-line bg-card px-5 py-6 lg:min-h-screen lg:border-r lg:border-b-0">
-        <Link href="/" className="text-sm font-semibold tracking-tight">
+    <div className="recruiter-shell">
+      <aside className="recruiter-sidebar">
+        <Link href="/" className="recruiter-brand">
           CvDoJo
         </Link>
-        <p className="mt-1 text-sm text-muted">{session.name}</p>
-        <nav className="mt-8 flex gap-2 lg:flex-col">
+        <p className="recruiter-brand-caption">İNSAN KAYNAKLARI</p><p className="recruiter-identity">{session.name}</p>
+        <nav aria-label="İK çalışma alanı">
           {links.map((link) => {
             const active = pathname === link.href;
             return (
               <Link
                 key={link.href}
                 href={link.href}
-                className={`rounded-full px-4 py-2 text-sm ${active ? "bg-pine text-white" : "hover:bg-sand"}`}
+                className="recruiter-nav-link"
                 aria-current={active ? "page" : undefined}
               >
                 {link.label}
@@ -59,12 +60,12 @@ export default function RecruiterLayout({ children }: { children: React.ReactNod
             writeSession(null);
             router.push("/");
           }}
-          className="mt-6 text-left text-sm text-muted lg:mt-auto"
+          className="recruiter-logout"
         >
           Çıkış
         </button>
       </aside>
-      <div className="min-w-0 px-5 py-6 lg:px-8">{children}</div>
+      <div className="recruiter-shell-content">{children}</div>
     </div>
   );
 }

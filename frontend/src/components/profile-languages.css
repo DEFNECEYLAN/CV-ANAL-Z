@@ -1,0 +1,6 @@
+.profile-form-section select { display:block; width:100%; min-width:0; padding:11px 12px; border:1px solid var(--line); border-radius:3px; background:var(--paper); color:var(--ink); font-size:13px; }
+.portfolio-languages { list-style:none; padding:0; margin:0; }
+.portfolio-languages li { display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; padding:18px 0; border-bottom:1px solid var(--line); }
+.portfolio-languages h5 { font-size:15px; font-weight:500; overflow-wrap:anywhere; }
+.portfolio-languages li>span { font-size:11px; background:var(--accent-tint); color:var(--accent); padding:5px 9px; border-radius:3px; }
+@media(max-width:650px) { .profile-form-section select { font-size:16px; } }

@@ -22,6 +22,8 @@ test("responsive home and protected candidate workflow", async ({page}) => {
   await page.getByLabel("Şifre",{exact:true}).fill("Browser-Secure-Password!");
   await page.getByRole("button",{name:"Aday hesabı oluştur",exact:true}).click();
   await expect(page).toHaveURL(/aday/);
+  await expect(page).toHaveURL(/aday\/ozet$/);
+  await page.getByRole("link",{name:"Pozisyonlar",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Bir sonraki adımınız için rol seçin."})).toBeVisible();
   expect(await page.evaluate(()=>document.cookie.includes("cvdojo_session"))).toBe(false);
   await page.getByRole("button",{name:"Oturumu kapat"}).click();
@@ -55,6 +57,7 @@ with SessionLocal() as db:
   await page.getByLabel("E-posta adresi").fill(`analysis-${Date.now()}@example.com`);
   await page.getByLabel("Şifre",{exact:true}).fill("Analysis-Candidate-Password!");
   await page.getByRole("button",{name:"Aday hesabı oluştur",exact:true}).click();
+  await page.getByRole("link",{name:"Pozisyonlar",exact:true}).click();
   await page.getByRole("button",{name:new RegExp(title)}).click();
   await page.getByLabel("Özgeçmiş (PDF, DOCX, TXT)").setInputFiles({name:"ozgecmis.txt",mimeType:"text/plain",buffer:Buffer.from("Deneyim\nFastAPI ile servisler geliştirdim.\nSQL sorgularını iyileştirdim.\nGit ile sürüm yönetimi yaptım.")});
   const responsePromise=page.waitForResponse(r=>r.url().endsWith("/api/applications") && r.request().method()==="POST");

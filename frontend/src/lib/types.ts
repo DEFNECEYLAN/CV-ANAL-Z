@@ -178,7 +178,9 @@ export type MessagePage = {items:ConversationMessage[];can_send:boolean;older_cu
 
 export type ProfileProject={id:string;title:string;role:string;description:string;technologies:string[];repository_url:string;live_url:string};
 export type ProfileCertificate={id:string;title:string;issuer:string;issued_on:string|null;credential_url:string};
-export type ProfileData={headline:string;location:string;summary:string;github_url:string;portfolio_url:string;share_with_recruiters:boolean;projects:ProfileProject[];certificates:ProfileCertificate[]};
+export type LanguageLevel="A1"|"A2"|"B1"|"B2"|"C1"|"C2"|"native";
+export type ProfileLanguage={id:string;name:string;level:LanguageLevel};
+export type ProfileData={headline:string;location:string;summary:string;github_url:string;portfolio_url:string;share_with_recruiters:boolean;projects:ProfileProject[];certificates:ProfileCertificate[];languages:ProfileLanguage[]};
 export type CandidateProfile=ProfileData&{candidate_name:string;version:number;updated_at:string|null};
 export type ApplicationProfile={profile:CandidateProfile|null;reason:"unlinked"|"not_shared"|null};
 

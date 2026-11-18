@@ -1,5 +1,7 @@
 """Candidate-controlled portfolios, visible to recruiters through applications."""
 import json
+import unicodedata
+from typing import Literal
 from datetime import date,datetime,timezone,timedelta
 from uuid import UUID
 
@@ -78,6 +80,18 @@ class CertificateBody(TextModel):
         return value
 
 
+class LanguageBody(TextModel):
+    id: UUID
+    name: str=Field(min_length=2,max_length=60)
+    level: Literal["A1","A2","B1","B2","C1","C2","native"]
+
+    @field_validator("name")
+    @classmethod
+    def language_name(cls,value):
+        if any(ord(char)<32 for char in value):raise ValueError("Dil adı tek satır olmalı.")
+        return " ".join(value.split())
+
+
 class ProfileData(TextModel):
     headline: str=Field(default="",max_length=160)
     location: str=Field(default="",max_length=120)
@@ -87,6 +101,7 @@ class ProfileData(TextModel):
     share_with_recruiters: StrictBool=False
     projects: list[ProjectBody]=Field(default_factory=list,max_length=10)
     certificates: list[CertificateBody]=Field(default_factory=list,max_length=10)
+    languages: list[LanguageBody]=Field(default_factory=list,max_length=10)
 
     @field_validator("github_url","portfolio_url")
     @classmethod
@@ -101,8 +116,10 @@ class ProfileData(TextModel):
 
     @model_validator(mode="after")
     def unique_items(self):
-        ids=[item.id for item in [*self.projects,*self.certificates]]
-        if len(ids)!=len(set(ids)):raise ValueError("Proje ve sertifika kimlikleri benzersiz olmalı.")
+        ids=[item.id for item in [*self.projects,*self.certificates,*self.languages]]
+        if len(ids)!=len(set(ids)):raise ValueError("Profil kayıtlarının kimlikleri benzersiz olmalı.")
+        names=[unicodedata.normalize("NFKC",item.name).casefold().replace("\u0307","") for item in self.languages]
+        if len(names)!=len(set(names)):raise ValueError("Aynı dil birden fazla eklenemez.")
         return self
 
 
@@ -117,7 +134,7 @@ def candidate(user=Depends(current_user)):
 
 
 def pack(profile,user):
-    return {**(json.loads(profile.data_json) if profile else ProfileData().model_dump(mode="json")),
+    return {**ProfileData().model_dump(mode="json"),**(json.loads(profile.data_json) if profile else {}),
             "candidate_name":user.name,"version":profile.version if profile else 0,
             "updated_at":profile.updated_at.isoformat()+"Z" if profile else None}
 
@@ -126,7 +143,8 @@ def replay(db,user,body):
     row=db.query(ProfileRevision).filter(ProfileRevision.request_id==str(body.request_id)).first()
     if row:
         payload=json.dumps(body.model_dump(mode="json"),sort_keys=True,ensure_ascii=False)
-        if row.author_id!=user["user_id"] or row.payload_json!=payload:
+        previous=json.dumps(ProfileUpdate.model_validate(json.loads(row.payload_json)).model_dump(mode="json"),sort_keys=True,ensure_ascii=False)
+        if row.author_id!=user["user_id"] or previous!=payload:
             raise HTTPException(409,"Bu işlem anahtarı farklı bir profil değişikliği için kullanılmış.")
         profile=db.get(CandidateProfile,row.profile_id);db.refresh(profile)
         return profile

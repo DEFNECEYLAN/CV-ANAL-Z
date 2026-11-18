@@ -9,7 +9,8 @@ from test_interviews import submitted
 def payload(**changes):
     return {"request_id":str(uuid4()),"expected_version":0,"headline":"Backend geliştirici","location":"İstanbul","summary":"Python ile kurumsal iş süreçlerine yönelik servisler geliştiriyorum.","github_url":"https://github.com/candidate","portfolio_url":"https://portfolio.example.com/","share_with_recruiters":False,
             "projects":[{"id":str(uuid4()),"title":"Envanter Servisi","role":"Backend geliştirme","description":"Envanter hareketlerini izleyen API ve yetkilendirme katmanını geliştirdim.","technologies":["Python","SQL","python"],"repository_url":"https://github.com/candidate/inventory","live_url":"https://inventory.example.com/"}],
-            "certificates":[{"id":str(uuid4()),"title":"Veritabanı Tasarımı","issuer":"Mesleki Eğitim Kurumu","issued_on":"2025-01-10","credential_url":"https://credentials.example.com/database"}],**changes}
+            "certificates":[{"id":str(uuid4()),"title":"Veritabanı Tasarımı","issuer":"Mesleki Eğitim Kurumu","issued_on":"2025-01-10","credential_url":"https://credentials.example.com/database"}],
+            "languages":[{"id":str(uuid4()),"name":"İngilizce","level":"B2"}],**changes}
 
 
 def test_profile_is_private_until_shared_and_does_not_change_application(clients):
@@ -22,9 +23,11 @@ def test_profile_is_private_until_shared_and_does_not_change_application(clients
     body=payload();saved=a.put("/candidate/profile",json=body);assert saved.status_code==200,saved.text
     profile=saved.json();assert profile["candidate_name"]=="alice" and profile["version"]==1
     assert profile["projects"][0]["technologies"]==["Python","SQL"]
+    assert profile["languages"]==body["languages"]
     hidden=hr.get(f"/applications/{aid}/profile").json();assert hidden=={"profile":None,"reason":"not_shared"}
     assert a.put("/candidate/profile",json=body).json()["version"]==1
     assert b.get("/candidate/profile").json()["version"]==0
+    assert b.get("/candidate/profile").json()["languages"]==[]
     shared=a.put("/candidate/profile",json={**body,"request_id":str(uuid4()),"expected_version":1,"share_with_recruiters":True}).json()
     exposed=hr.get(f"/applications/{aid}/profile").json();assert exposed["profile"]==shared and exposed["reason"] is None
     assert "candidate_user_id" not in exposed["profile"] and "request_id" not in exposed["profile"]
@@ -93,6 +96,56 @@ def test_shared_profile_tracks_current_data_and_legacy_applications(clients):
     from app.models import Application
     gen=app.dependency_overrides[get_db]();db=next(gen);db.get(Application,aid).candidate_user_id=None;db.commit();gen.close()
     assert hr.get(f"/applications/{aid}/profile").json()=={"profile":None,"reason":"unlinked"}
+
+
+def test_profile_language_validation_update_and_removal(clients):
+    hr,a,b=clients;body=payload();language=body["languages"][0]
+    invalid=[
+        [{**language,"level":"advanced"}],
+        [{**language,"name":""}],
+        [{**language,"name":"x"*61}],
+        [{**language,"name":"İngilizce\nAlmanca"}],
+        [{**language,"level":""}],
+        [{**language,"verified":True}],
+        [language,{**language,"id":str(uuid4()),"name":"İNGİLİZCE"}],
+        [language,{**language,"name":"Almanca"}],
+        [{**language,"id":body["projects"][0]["id"]}],
+        [{"id":str(uuid4()),"name":f"Dil {index}","level":"A1"} for index in range(11)],
+    ]
+    for languages in invalid:
+        result=a.put("/candidate/profile",json={**body,"languages":languages})
+        assert result.status_code==422,result.text
+    body["languages"]=[{**language,"name":" İngilizce "},{"id":str(uuid4()),"name":"Türkçe","level":"native"}]
+    result=a.put("/candidate/profile",json=body)
+    assert result.status_code==200,result.text
+    saved=result.json();assert saved["languages"][0]["name"]=="İngilizce"
+    assert saved["languages"][1]["level"]=="native"
+    assert a.get("/candidate/profile").json()["languages"]==saved["languages"]
+    assert a.put("/candidate/profile",json=body).json()["version"]==1
+    updated=a.put("/candidate/profile",json={**body,"request_id":str(uuid4()),"expected_version":1,"languages":[{**language,"level":"C1"}]}).json()
+    assert updated["languages"][0]["level"]=="C1" and len(updated["languages"])==1
+    assert a.put("/candidate/profile",json={**body,"request_id":str(uuid4()),"expected_version":1}).status_code==409
+    cleared=a.put("/candidate/profile",json={**body,"request_id":str(uuid4()),"expected_version":2,"languages":[]}).json()
+    assert cleared["languages"]==[] and cleared["version"]==3
+
+
+def test_legacy_profile_and_request_receipt_gain_empty_languages_without_data_loss(clients):
+    import json
+    from app.database import get_db
+    from app.models import CandidateProfile,ProfileRevision
+    hr,a,b=clients;body=payload(languages=[])
+    assert a.put("/candidate/profile",json=body).status_code==200
+    gen=app.dependency_overrides[get_db]();db=next(gen)
+    profile=db.query(CandidateProfile).one();stored=json.loads(profile.data_json);stored.pop("languages")
+    profile.data_json=json.dumps(stored)
+    revision=db.query(ProfileRevision).one();receipt=json.loads(revision.payload_json);receipt.pop("languages")
+    revision.payload_json=json.dumps(receipt);db.commit();gen.close()
+    current=a.get("/candidate/profile").json()
+    assert current["languages"]==[] and current["projects"]==stored["projects"] and current["certificates"]==stored["certificates"]
+    body.pop("languages")
+    replayed=a.put("/candidate/profile",json=body)
+    assert replayed.status_code==200,replayed.text
+    assert replayed.json()==current
 
 
 def test_concurrent_first_profile_saves_do_not_overwrite_each_other(tmp_path):
