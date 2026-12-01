@@ -1,16 +1,18 @@
 import json
-from datetime import datetime
-from sqlalchemy import inspect, text
+from datetime import datetime,date,timezone,timedelta
+from sqlalchemy import inspect, text,or_
 from sqlalchemy.orm import Session
 from fastapi import HTTPException
 from .models import Job, Application, JobRevision, User
 
-FIELDS = ("title", "department", "level", "location", "description", "skills", "status")
+FIELDS = ("title", "department", "level", "location", "description", "skills", "status","preferred_skills","work_mode","employment_type","application_deadline")
 
 def job_state(job):
     return {"id": job.id, "version": job.version, "title": job.title, "department": job.department,
             "level": job.level, "location": job.location, "description": job.description,
-            "skills": json.loads(job.skills_json or "[]"), "status": job.status}
+            "skills": json.loads(job.skills_json or "[]"), "status": job.status,
+            "preferred_skills":json.loads(job.preferred_skills_json or "[]"),"work_mode":job.work_mode,"employment_type":job.employment_type,
+            "application_deadline":job.application_deadline.isoformat() if job.application_deadline else None}
 
 def snapshot(job, source="submission"):
     return {**job_state(job), "source": source, "captured_at": datetime.utcnow().isoformat()+"Z"}
@@ -21,6 +23,8 @@ def application_basis(item):
     return snapshot(item.job, "unavailable") if item.job else {"title":"", "description":"", "skills":[], "level":"Junior", "version":None, "source":"unavailable"}
 
 def migrate_job_workflow(engine):
+    from .feature_migrations import migrate_feature_fields
+    migrate_feature_fields(engine)
     inspector=inspect(engine)
     if "jobs" not in inspector.get_table_names():
         return
@@ -59,12 +63,13 @@ def get_job(db,job_id):
 def require_open(job,version=None):
     if job.status!="published":
         raise HTTPException(409,"Bu ilan yeni başvuruya açık değil. Yayındaki pozisyonları yeniden inceleyin.")
+    if job.application_deadline and job.application_deadline<datetime.now(timezone(timedelta(hours=3))).date():raise HTTPException(409,"İlanın son başvuru tarihi geçti.")
     if version is not None and job.version!=version:
         raise HTTPException(409,"İlan koşulları güncellendi. Pozisyonları yenileyip güncel ilanla başvurun.")
 
 def lock_open_job(db,job_id,version):
     # Serialize acceptance with closing/editing; recheck after file processing.
-    count=db.query(Job).filter(Job.id==job_id,Job.status=="published",Job.version==version).update({"updated_at":Job.updated_at},synchronize_session=False)
+    count=db.query(Job).filter(Job.id==job_id,Job.status=="published",Job.version==version,or_(Job.application_deadline.is_(None),Job.application_deadline>=datetime.now(timezone(timedelta(hours=3))).date())).update({"updated_at":Job.updated_at},synchronize_session=False)
     if count!=1:
         db.rollback()
         raise HTTPException(409,"İlan kapatılmış veya güncellenmiş. Pozisyonları yenileyip tekrar deneyin.")
@@ -85,7 +90,12 @@ def repeated_revision(db,request_id,user,expected,reason,job_id=None,expected_ve
     return get_job(db,existing.job_id)
 
 def edit_job(db,job,body,user):
+    before=job_state(job)
     after={key:getattr(body,key) for key in FIELDS}
+    for key in ("preferred_skills","work_mode","employment_type","application_deadline"):
+        if key not in body.model_fields_set:after[key]=before[key]
+    if isinstance(after["application_deadline"],date):after["application_deadline"]=after["application_deadline"].isoformat()
+    if body.status=="published" and after["application_deadline"] and date.fromisoformat(after["application_deadline"])<datetime.now(timezone(timedelta(hours=3))).date():raise HTTPException(422,"Yayımlanan ilanın son başvuru tarihi geçmiş olamaz.")
     repeated=repeated_revision(db,body.request_id,user,after,body.reason,job.id,body.expected_version)
     if repeated:
         return repeated
@@ -103,7 +113,9 @@ def edit_job(db,job,body,user):
     # never a fabricated claim about their original requirements.
     for item in db.query(Application).filter(Application.job_id==job.id,Application.job_snapshot_json=="").all():
         item.job_snapshot_json=json.dumps(snapshot(job,"legacy"),ensure_ascii=False)
-    values={key:after[key] for key in FIELDS if key!="skills"}
+    values={key:after[key] for key in FIELDS if key not in {"skills","preferred_skills"}}
+    if values.get("application_deadline"):values["application_deadline"]=date.fromisoformat(values["application_deadline"])
+    values["preferred_skills_json"]=json.dumps(after["preferred_skills"],ensure_ascii=False)
     values.update(skills_json=json.dumps(body.skills,ensure_ascii=False),version=job.version+1,updated_at=datetime.utcnow())
     if db.query(Job).filter(Job.id==job.id,Job.version==body.expected_version).update(values,synchronize_session=False)!=1:
         db.rollback()

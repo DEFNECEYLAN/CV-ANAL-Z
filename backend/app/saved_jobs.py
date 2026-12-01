@@ -1,5 +1,6 @@
 """Candidate-owned job bookmarks; unpublished edits never enter the saved view."""
 import json
+from datetime import datetime,timezone,timedelta
 from typing import Literal
 
 from fastapi import APIRouter,Depends,HTTPException,Query
@@ -30,12 +31,13 @@ def pack_items(db,user,rows):
     result=[]
     for row in rows:
         saved=json.loads(row.snapshot_json)
-        published=row.job is not None and row.job.status=="published"
+        expired=bool(row.job and row.job.application_deadline and row.job.application_deadline<datetime.now(timezone(timedelta(hours=3))).date())
+        published=row.job is not None and row.job.status=="published" and not expired
         data=job_state(row.job) if published else saved
         # Closed/draft jobs retain only what this candidate previously saved.
         # A later draft description or title may contain private recruiter work.
         public={key:data[key] for key in ("id","title","department","level","location","description","skills","version")}
-        availability="published" if published else "closed" if row.job and row.job.status=="closed" else "unavailable"
+        availability="published" if published else "closed" if row.job and (row.job.status=="closed" or expired) else "unavailable"
         result.append({"id":row.id,"job_id":row.job_id,"saved_at":row.created_at.isoformat()+"Z",
             "saved_version":saved["version"],"job":public,"availability":availability,
             "updated_since_saved":published and row.job.version!=saved["version"],"application":by_job.get(row.job_id)})
@@ -54,7 +56,7 @@ def list_saved(view:Literal["all","not_applied","applied","unavailable"]="all",b
     applied=db.query(Application.id).filter(Application.job_id==SavedJob.job_id,Application.candidate_user_id==user["user_id"]).exists()
     if view=="applied":query=query.filter(applied)
     elif view=="not_applied":query=query.filter(~applied)
-    elif view=="unavailable":query=query.filter(or_(Job.id.is_(None),Job.status!="published"))
+    elif view=="unavailable":query=query.filter(or_(Job.id.is_(None),Job.status!="published",Job.application_deadline<datetime.now(timezone(timedelta(hours=3))).date()))
     if before_id is not None:query=query.filter(SavedJob.id<before_id)
     rows=query.order_by(SavedJob.id.desc()).limit(limit+1).all()
     total=db.query(func.count(SavedJob.id)).filter(SavedJob.candidate_user_id==user["user_id"]).scalar()

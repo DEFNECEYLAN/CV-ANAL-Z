@@ -8,9 +8,10 @@ export type Session = {
 };
 
 export type JobStatus = "draft" | "published" | "closed";
-export type JobInput = {title: string; department: string; level: string; location: string; description: string; skills: string[]; request_id: string};
+export type JobDetails={work_mode?:"unspecified"|"onsite"|"hybrid"|"remote";employment_type?:"unspecified"|"full_time"|"part_time"|"contract"|"internship";application_deadline?:string|null;preferred_skills?:string[]};
+export type JobInput = JobDetails & {title: string; department: string; level: string; location: string; description: string; skills: string[]; request_id: string};
 export type JobUpdate = JobInput & {status: JobStatus; expected_version: number; reason: string};
-export type Job = {
+export type Job = JobDetails & {
   id: number;
   title: string;
   department: string;
@@ -23,7 +24,7 @@ export type Job = {
   status: JobStatus; version: number; updated_at: string;
 };
 
-export type JobBasis = {id?: number; version: number | null; title: string; description: string; skills: string[]; level: string; source: "submission" | "analysis" | "legacy" | "unavailable"; captured_at?: string};
+export type JobBasis = JobDetails & {id?: number; version: number | null; title: string; description: string; skills: string[]; level: string; source: "submission" | "analysis" | "legacy" | "unavailable"; captured_at?: string};
 export type JobHistoryPage = {items: {id: number; version: number; author_name: string; action: string; reason: string; created_at: string; before: Partial<Job>; after: Partial<Job>}[]; next_cursor: number | null};
 
 export type Application = {
@@ -33,6 +34,7 @@ export type Application = {
   job_basis?: JobBasis;
   full_name: string;
   email: string;
+  cover_letter?:string;
   cv_filename: string;
   cv_text: string;
   sections: Record<string, string>;
@@ -60,14 +62,15 @@ export type PrivateCVAnalysis = Pick<Application,"score"|"skill_score"|"semantic
 
 export type CandidateApplicationSummary = {id: number;job_id: number;job_title: string;stage: string;created_at: string;score: number;job_status: JobStatus;exam_id: number|null;exam_status: string|null;exam_score: number|null};
 export type CandidateApplicationPage = {items: CandidateApplicationSummary[];next_cursor: number|null};
-export type CandidateApplicationDetail = CandidateApplicationSummary & Pick<Application,"job_basis"|"cv_filename"|"skill_score"|"semantic_score"|"summary"|"matched_skills"|"missing_skills"|"extra_skills"|"explanation">;
+export type CandidateApplicationDetail = CandidateApplicationSummary & Pick<Application,"job_basis"|"cv_filename"|"skill_score"|"semantic_score"|"summary"|"matched_skills"|"missing_skills"|"extra_skills"|"explanation"|"cover_letter">;
 
 export type StageChangeInput = {stage: string; expected_stage: string; reason: string; request_id: string};
 export type ProcessEvent = {event_id: number; kind: "stage" | "review" | "application"; created_at: string; author_name: string; from_stage: string; to_stage: string; reason: string; decision: string; note: string; strengths: string; verification: string; rationale: string};
 export type TimelinePage = {items: ProcessEvent[]; next_cursor: string | null};
 
+export type ReviewRatings=Partial<Record<"technical"|"communication"|"problem_solving",{score:number;evidence:string}>>;
 export type ReviewDecision = "undecided" | "advance" | "hold" | "reject";
-export type ReviewInput = {request_id: string; note: string; strengths: string; verification: string; decision: ReviewDecision; rationale: string};
+export type ReviewInput = {ratings?:ReviewRatings;request_id: string; note: string; strengths: string; verification: string; decision: ReviewDecision; rationale: string};
 export type RecruiterReview = Omit<ReviewInput, "request_id"> & {id: number; application_id: number; author_name: string; created_at: string};
 export type ReviewPage = {items: RecruiterReview[]; next_cursor: number | null};
 
@@ -194,3 +197,8 @@ export type NotificationKind="message"|"stage"|"interview"|"withdrawal"|"assessm
 export type InboxNotification={id:number;kind:NotificationKind;title:string;body:string;created_at:string;read_at:string|null;href:string};
 export type NotificationSummary={unread_count:number;latest_id:number};
 export type NotificationPage=NotificationSummary&{items:InboxNotification[];next_cursor:number|null};
+
+export type ApplicationDraft={id:number;job_id:number;job_title:string;job_version:number;current_job_version:number|null;cv_id:number|null;cv_title:string|null;full_name:string;cover_letter:string;version:number;available:boolean;updated_at:string};
+export type DraftInput={request_id:string;expected_version:number;job_version:number;cv_id:number|null;full_name:string;cover_letter:string};
+export type AccountInfo={name:string;email:string;email_verified:boolean;email_service_ready:boolean};
+export type RecruiterReport={generated_at:string;total_applications:number;start:string|null;end:string|null;stages:{stage:string;count:number;average_current_wait_days:number|null;measured_wait_count:number;average_completed_days:number|null;completed_transitions:number}[];jobs:{job_id:number;title:string;applications:number;average_cv_score:number;offers:number;rejected:number;withdrawn:number}[];outcomes:{offers:number;rejected:number;withdrawn:number}};

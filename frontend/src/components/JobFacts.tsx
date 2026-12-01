@@ -1,0 +1,4 @@
+import type {JobDetails} from "@/lib/types";
+export const workModes={unspecified:"Belirtilmedi",onsite:"İş yerinde",hybrid:"Hibrit",remote:"Uzaktan"};
+export const employmentTypes={unspecified:"Belirtilmedi",full_time:"Tam zamanlı",part_time:"Yarı zamanlı",contract:"Sözleşmeli",internship:"Staj"};
+export function JobFacts({job}:{job:JobDetails}){if(!job.application_deadline&&(!job.work_mode||job.work_mode==="unspecified")&&(!job.employment_type||job.employment_type==="unspecified"))return null;return <div className="business-detail-tags">{job.work_mode&&job.work_mode!=="unspecified"&&<span>{workModes[job.work_mode]}</span>}{job.employment_type&&job.employment_type!=="unspecified"&&<span>{employmentTypes[job.employment_type]}</span>}{job.application_deadline&&<span>Son başvuru: {new Date(job.application_deadline+"T12:00:00Z").toLocaleDateString("tr-TR",{timeZone:"UTC"})}</span>}</div>;}

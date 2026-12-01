@@ -1,4 +1,5 @@
 "use client";
+import "@/components/business-features.css";
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -144,6 +145,7 @@ export default function CandidateDetailPage() {
       </div>
 
       <ApplicationWithdrawal key={`withdrawal-${item.id}`} applicationId={item.id} stage={item.stage} onRefresh={async()=>{setItem(await api.application("",item.id));setHistoryRevision(value=>value+1);}}/>
+      {item.cover_letter&&<section className="business-card business-detail-section" aria-label="Adayın ön yazısı"><h3>Adayın ön yazısı</h3><p>{item.cover_letter}</p></section>}
       {item.job_basis&&<JobBasisNotice basis={item.job_basis}/>}
       <ApplicationPortfolio key={`portfolio-${item.id}`} applicationId={item.id}/>
       <ApplicationMessages key={`messages-${item.id}`} applicationId={item.id} role="recruiter"/>

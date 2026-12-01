@@ -31,6 +31,7 @@ export default function LoginPage() {
       {register && <p className="mt-2 text-xs text-muted">En az 12 karakter kullanın. Başka hesaplarınızda kullandığınız bir şifreyi seçmeyin.</p>}
       {error && <p role="alert" className="mt-4 text-sm text-coral">{error}</p>}
       <button disabled={pending} className="portal-button mt-6 w-full" type="submit">{pending ? "İşlem yapılıyor…" : register ? "Aday hesabı oluştur" : "Giriş yap"}<span aria-hidden>↗</span></button>
+      {!register&&<Link href="/sifremi-unuttum" className="mt-4 block text-sm text-pine underline underline-offset-4">Şifremi unuttum</Link>}
       <button className="mt-6 text-sm text-pine underline underline-offset-4" type="button" onClick={()=>{setRegister(!register);setError("");setPassword("");}}>{register ? "Hesabınız var mı? Giriş yapın" : "Aday hesabı oluşturun"}</button>
       <p className="auth-notice">İK hesapları kurum yöneticisi tarafından tanımlanır.</p>
     </form></section>

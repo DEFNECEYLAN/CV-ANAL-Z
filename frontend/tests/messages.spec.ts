@@ -29,7 +29,7 @@ with SessionLocal() as db:
 `;
  const fixture=JSON.parse(execFileSync(path.resolve("../backend/.venv/Scripts/python.exe"),["-c",script,marker],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"},encoding:"utf8"}).trim());const [id,another]=fixture.ids;
  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
- async function login(target:Page,prefix:string){await target.goto("/giris");await target.getByLabel("E-posta adresi").fill(`${prefix}-${marker}@example.com`);await target.getByLabel("Şifre",{exact:true}).fill(password);await target.getByRole("button",{name:"Giriş yap",exact:true}).click();await expect(target).toHaveURL(prefix==="message-hr"?/\/ik$/:/\/aday$/);}
+ async function login(target:Page,prefix:string){await target.goto("/giris");await target.getByLabel("E-posta adresi").fill(`${prefix}-${marker}@example.com`);await target.getByLabel("Şifre",{exact:true}).fill(password);await target.getByRole("button",{name:"Giriş yap",exact:true}).click();await expect(target).toHaveURL(prefix==="message-hr"?/\/ik$/:/\/aday\/ozet$/);}
  await login(page,"message-candidate");await page.goto(`/aday/basvurular/${id}`);const candidatePanel=page.getByRole("region",{name:"Başvuru mesajları",exact:true});await expect(candidatePanel.getByText("Bu başvuru için henüz mesaj yok. İlk mesajınızla konuşmayı başlatabilirsiniz.",{exact:true})).toBeVisible();const candidateForm=candidatePanel.getByRole("form",{name:"Başvuruya mesaj gönder",exact:true});
  const text='<img src=x onerror="window.messageXss=true">\nGörüşme için hangi proje belgelerini hazırlamam gerekiyor?';await candidateForm.getByLabel("İK ekibine mesajınız",{exact:true}).fill(text);
  // The server accepts this send, but the browser loses its acknowledgement.

@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import {JobFacts} from "@/components/JobFacts";
+import "@/components/business-features.css";
 import {CandidateExamList} from "@/components/CandidateExamList";
 import {PositionIcon} from "@/components/PositionIcon";
 import "./positions.css";
@@ -11,14 +13,20 @@ import { JobBasisNotice } from "@/components/JobBasisNotice";
 import { AnalysisExplanation } from "@/components/AnalysisExplanation";
 import { ScoreRing } from "@/components/ScoreRing";
 import { api } from "@/lib/api";
-import type { CVDocument, Application, ExamLink, Job } from "@/lib/types";
+import type { CVDocument, Application, ExamLink, Job, ApplicationDraft } from "@/lib/types";
 
 export default function CandidatePage(){return <Suspense fallback={<p role="status">Pozisyonlar yükleniyor…</p>}><CandidateWorkspace/></Suspense>;}
 
 function CandidateWorkspace() {
-  const params=useSearchParams();const requestedJob=params.get("job");
+  const params=useSearchParams();const requestedJob=params.get("job");const requestedDraft=params.get("taslak");
   const saved=useSavedJobControls();
   const router = useRouter();
+  const [draft,setDraft]=useState<ApplicationDraft|null>(null);
+  const [coverLetter,setCoverLetter]=useState("");
+  const [draftNotice,setDraftNotice]=useState("");
+  const [draftLoading,setDraftLoading]=useState(Boolean(requestedDraft));
+  const draftRequest=useRef({key:"",id:""});
+  const draftSubmission=useRef<{draft:ApplicationDraft;key:string;request_id:string}|null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [jobsLoading,setJobsLoading]=useState(true);
   const [jobsError,setJobsError]=useState("");
@@ -38,16 +46,16 @@ function CandidateWorkspace() {
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<Application | null>(null);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState<"" | "exam" | "apply">("");
+  const [busy, setBusy] = useState<"" | "exam" | "apply" | "draft">("");
   const [exams, setExams] = useState<ExamLink[]>([]);
 
   useEffect(() => {
-    api.me().then(s => {setName(s.name); setEmail(s.email);}).catch(() => router.replace("/giris"));
+    api.me().then(s => {if(!requestedDraft)setName(s.name); setEmail(s.email);}).catch(() => router.replace("/giris"));
     api.myCVs().then(library=>setDocuments(library.items)).catch((e:Error)=>setError(e.message));
     let active=true;
     api.jobs().then(rows=>{if(!active)return;setJobs(rows);setJobsError("");if(requestedJob){const selectedJob=rows.find(item=>String(item.id)===requestedJob);setSelected(selectedJob||null);if(!selectedJob)setError("Seçtiğiniz ilan şu anda yayında değil. Diğer açık pozisyonları inceleyebilirsiniz.");}}).catch((err:Error)=>{if(active)setJobsError(err.message);}).finally(()=>{if(active)setJobsLoading(false);});
     return()=>{active=false;};
-  }, [router,requestedJob]);
+  }, [router,requestedJob,requestedDraft]);
 
   useEffect(() => {
     if (!email.includes("@")) return;
@@ -56,6 +64,21 @@ function CandidateWorkspace() {
     return()=>{active=false;};
   }, [email,examRetry]);
 
+  useEffect(()=>{
+    if(!requestedDraft)return;let active=true;
+    const id=Number(requestedDraft);
+    if(!Number.isSafeInteger(id)||id<1){queueMicrotask(()=>{if(active){setError("Taslak bağlantısı geçersiz.");setDraftLoading(false);}});return()=>{active=false;};}
+    Promise.all([api.draft(id),api.jobs()]).then(([item,positions])=>{if(!active)return;const job=positions.find(row=>row.id===item.job_id);if(!job)throw Error("Taslağın ilanı başvuruya kapalı. Taslaklarım alanından ön yazınıza erişebilirsiniz.");setDraft(item);setSelected(job);setName(item.full_name);setCoverLetter(item.cover_letter);setCVSource(item.cv_id?"library":"upload");setLibraryCV(item.cv_id?String(item.cv_id):"");setDraftNotice(item.job_version!==job.version?"İlan koşulları güncellendi. Yeni koşulları inceleyip taslağı yeniden kaydedin.":"Kaydedilen taslağınıza devam ediyorsunuz.");}).catch((e:Error)=>{if(active)setError(e.message);}).finally(()=>{if(active)setDraftLoading(false);});
+    return()=>{active=false;};
+  },[requestedDraft]);
+  async function persistDraft(){
+    if(!selected)throw Error("Önce pozisyon seçin.");
+    let cvId=cvSource==="library"&&libraryCV?Number(libraryCV):null;
+    if(cvSource==="upload"&&file){const upload=new FormData();upload.set("title",file.name.slice(0,120).padEnd(3," "));upload.set("cv",file);const result=await api.uploadCV(upload);cvId=result.document.id;setDocuments(old=>[result.document,...old.filter(doc=>doc.id!==result.document.id)]);setCVSource("library");setLibraryCV(String(cvId));setFile(null);}
+    const body={expected_version:draft?.version??0,job_version:selected.version,cv_id:cvId,full_name:name,cover_letter:coverLetter};const key=JSON.stringify(body);if(draftRequest.current.key!==key)draftRequest.current={key,id:crypto.randomUUID()};
+    const result=await api.saveDraft(selected.id,{...body,request_id:draftRequest.current.id});setDraft(result);return result;
+  }
+  async function saveDraft(){if(busy||draftLoading)return;setBusy("draft");setError("");setDraftNotice("");try{await persistDraft();setDraftNotice("Taslak kaydedildi. Henüz başvuru gönderilmedi.");}catch(e){setError(e instanceof Error?e.message:"Taslak kaydedilemedi.");}finally{setBusy("");}}
   const departments=[...new Set(jobs.map(job=>job.department).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"tr"));
   const levels=[...new Set(jobs.map(job=>job.level).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"tr"));
   const search=query.trim().toLocaleLowerCase("tr");
@@ -69,13 +92,13 @@ function CandidateWorkspace() {
     finally{setJobsLoading(false);}
   }
   function chooseJob(job:Job){
-    setSelected(job);setResult(null);setError("");
+    setSelected(job);setResult(null);setError("");setDraft(null);setCoverLetter("");setDraftNotice("");draftSubmission.current=null;
     if(window.matchMedia("(max-width: 900px)").matches)requestAnimationFrame(()=>{detailRef.current?.focus({preventScroll:true});detailRef.current?.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});});
   }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!selected || (cvSource==="upload"?!file:!libraryCV)) return;
+    if (busy||draftLoading||!selected || (cvSource==="upload"?!file:!libraryCV)) return;
     setBusy("apply");
     setError("");
     const form = new FormData();
@@ -83,10 +106,16 @@ function CandidateWorkspace() {
     form.set("job_version",String(selected.version));
     form.set("full_name", name);
     form.set("email", email);
+    form.set("cover_letter",coverLetter);
     if(cvSource==="upload"&&file)form.set("cv",file);
     else form.set("cv_id",libraryCV);
     try {
-      setResult(await api.apply(form));
+      if(draft){
+        const currentKey=JSON.stringify([selected.id,name,coverLetter,cvSource,libraryCV,file?.name??""]);
+        let submission=draftSubmission.current;
+        if(!submission||submission.key!==currentKey){const record=await persistDraft();submission={draft:record,key:JSON.stringify([selected.id,name,coverLetter,record.cv_id?"library":"upload",record.cv_id?String(record.cv_id):"",""]),request_id:crypto.randomUUID()};draftSubmission.current=submission;}
+        const result=await api.submitDraft(submission.draft.id,{expected_version:submission.draft.version,job_version:selected.version,request_id:submission.request_id});setResult(result);setDraft(null);setDraftNotice("");
+      }else setResult(await api.apply(form));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Başvuru gönderilemedi");
     } finally {
@@ -96,7 +125,7 @@ function CandidateWorkspace() {
 
   return (
     <div className="candidate-positions">
-      <header className="positions-heading"><div><p className="eyebrow">ADAY ÇALIŞMA ALANI / POZİSYONLAR</p><h1>Bir sonraki adımınız için rol seçin.</h1><p>İlan koşullarını inceleyin, CV’nizle karşılaştırın ve hazır olduğunuzda başvurun.</p></div><Link href="/aday/kaydedilenler" className="positions-saved-link">Kaydettiğim ilanlar ↗</Link></header>
+      <header className="positions-heading"><div><p className="eyebrow">ADAY ÇALIŞMA ALANI / POZİSYONLAR</p><h1>Bir sonraki adımınız için rol seçin.</h1><p>İlan koşullarını inceleyin, CV’nizle karşılaştırın ve hazır olduğunuzda başvurun.</p></div><div className="business-header-actions"><Link href="/aday/taslaklar" className="positions-saved-link">Başvuru taslaklarım ↗</Link><Link href="/aday/kaydedilenler" className="positions-saved-link">Kaydettiğim ilanlar ↗</Link></div></header>
       <div className="positions-toolbar" role="search" aria-label="Pozisyon ara ve filtrele">
         <div className="positions-search"><label htmlFor="position-query">Pozisyon veya yetkinlik</label><div><PositionIcon kind="search"/><input id="position-query" type="search" placeholder="Örn. Backend, Python, İstanbul" value={query} onChange={event=>setQuery(event.target.value)}/></div></div>
         <div><label htmlFor="position-department">Departman</label><select id="position-department" value={department} onChange={event=>setDepartment(event.target.value)}><option value="">Tüm departmanlar</option>{departments.map(value=><option key={value}>{value}</option>)}</select></div>
@@ -131,8 +160,9 @@ function CandidateWorkspace() {
           {selected && !result && (
             <form onSubmit={submit} className="positions-application-form">
               <p className="eyebrow">SEÇTİĞİNİZ POZİSYON</p><h2 className="font-display text-3xl">{selected.title}</h2><p className="positions-detail-meta">{selected.department} · {selected.location} · {selected.level}</p>
-              <p className="mt-3 text-sm leading-relaxed text-muted">{selected.description}</p>
+              <JobFacts job={selected}/><p className="mt-3 text-sm leading-relaxed text-muted">{selected.description}</p>
               {selected.skills.length>0&&<div className="positions-detail-skills"><p>Aranan yetkinlikler</p><ul>{selected.skills.map(skill=><li key={skill}>{skill}</li>)}</ul></div>}
+              {(selected.preferred_skills??[]).length>0&&<div className="positions-detail-skills"><p>Tercih edilen yetkinlikler</p><ul>{selected.preferred_skills!.map(skill=><li key={skill}>{skill}</li>)}</ul></div>}
               <label className="mt-5 block text-sm" htmlFor="name">
                 Ad soyad
               </label>
@@ -188,10 +218,11 @@ function CandidateWorkspace() {
                 required
               />
               </>}
-              {error && <p className="mt-4 text-sm text-coral">{error}</p>}
+              <label htmlFor="application-letter" className="mt-4 block text-sm">Ön yazı (isteğe bağlı)</label><textarea id="application-letter" value={coverLetter} onChange={e=>setCoverLetter(e.target.value)} rows={5} maxLength={6000} className="mt-2 w-full border border-line bg-paper p-3 text-sm"/><p className="business-help">Bu pozisyona ilginizi ve katkınızı anlatın. Taslak kaydettiğinizde CV dosyanız kütüphanenizde saklanır; başvuru için ayrıca gönderim yapmanız gerekir.</p><div className="business-draft-actions"><button type="button" disabled={busy!==""||draftLoading} onClick={()=>void saveDraft()}>{busy==="draft"?"Kaydediliyor…":"Başvuruyu taslak olarak kaydet"}</button><Link href="/aday/taslaklar">Taslaklarımı aç ↗</Link></div>{draftLoading&&<p role="status">Taslak yükleniyor…</p>}{draftNotice&&<p role="status" className="business-notice">{draftNotice}</p>}
+              {error && <p role="alert" className="mt-4 text-sm text-coral">{error}</p>}
               <button
                 type="submit"
-                disabled={busy !== ""}
+                disabled={busy !== ""||draftLoading}
                 className="mt-6 w-full rounded-full bg-pine py-3 text-white hover:bg-pine-dark disabled:opacity-60"
               >
                 {busy === "apply" ? "CV okunuyor…" : "Analiz et ve başvur"}

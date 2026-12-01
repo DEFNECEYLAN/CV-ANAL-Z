@@ -23,9 +23,10 @@ with SessionLocal() as db:
  await expect(page.getByRole("heading",{name:"Aday panosu",exact:true})).toBeVisible();await page.getByRole("link",{name:"İlanlar",exact:true}).click();
  const editor=page.getByRole("form",{name:"İlan düzenleme formu"});
  await editor.getByLabel("Başlık",{exact:true}).fill(title);
+ await editor.getByLabel("Çalışma biçimi",{exact:true}).selectOption("hybrid");await editor.getByLabel("İstihdam türü",{exact:true}).selectOption("full_time");await editor.getByLabel("Tercih edilen yetkinlikler (virgülle)",{exact:true}).fill("Docker");
  const draftResponse=page.waitForResponse(r=>r.url().endsWith("/api/jobs")&&r.request().method()==="POST");
  await editor.getByRole("button",{name:"Taslağı kaydet",exact:true}).click();
- const draft=await (await draftResponse).json();expect(draft.status).toBe("draft");
+ const draft=await (await draftResponse).json();expect(draft.status).toBe("draft");expect(draft.work_mode).toBe("hybrid");expect(draft.employment_type).toBe("full_time");expect(draft.preferred_skills).toEqual(["Docker"]);
  expect((await (await page.request.get("/api/jobs")).json()).some((j:{id:number})=>j.id===draft.id)).toBe(false);
  await editor.getByLabel("İlan durumu",{exact:true}).selectOption("published");
  await editor.getByLabel("Değişiklik gerekçesi",{exact:true}).fill("İlanın pozisyon gereksinimleri kontrol edilerek yayıma açılıyor.");
@@ -37,7 +38,7 @@ with SessionLocal() as db:
  await expect(editor.getByRole("status")).toContainText("İlan güncellendi");
  const context=await browser.newContext();const candidate=await context.newPage();
  await candidate.goto("/giris");await candidate.getByRole("button",{name:"Aday hesabı oluşturun",exact:true}).click();await candidate.getByLabel("Ad soyad").fill("İlan Başvuru Adayı");await candidate.getByLabel("E-posta adresi").fill(`job-candidate-${Date.now()}@example.com`);await candidate.getByLabel("Şifre",{exact:true}).fill("Jobs-Candidate-Password!");await candidate.getByRole("button",{name:"Aday hesabı oluştur",exact:true}).click();
- await candidate.getByRole("button",{name:new RegExp(title)}).click();
+ await expect(candidate).toHaveURL(/\/aday\/ozet$/);await candidate.goto("/aday");await candidate.getByRole("button",{name:new RegExp(title)}).click();
  const cv={name:"ozgecmis.txt",mimeType:"text/plain",buffer:Buffer.from("Python ve SQL ile backend servisleri ve kurum içi uygulamalar geliştirdim.")};
  await candidate.getByLabel("Özgeçmiş (PDF, DOCX, TXT)").setInputFiles(cv);
  const appliedResponse=candidate.waitForResponse(r=>r.url().endsWith("/api/applications")&&r.request().method()==="POST");await candidate.getByRole("button",{name:"Analiz et ve başvur",exact:true}).click();const application=await (await appliedResponse).json();expect(application.job_basis.source).toBe("submission");expect(application.job_basis.version).toBe(2);

@@ -11,6 +11,8 @@ import type { Session } from "@/lib/types";
 const links = [
   { href: "/ik", label: "Pano" },
   { href: "/ik/ilanlar", label: "İlanlar" },
+  { href: "/ik/raporlar", label: "Raporlar" },
+  { href: "/ik/ayarlar", label: "Hesap ayarları" },
 ];
 
 export default function RecruiterLayout({ children }: { children: React.ReactNode }) {

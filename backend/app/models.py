@@ -1,6 +1,6 @@
-from datetime import datetime
+from datetime import datetime,date
 
-from sqlalchemy import Index, LargeBinary, UniqueConstraint, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Index, LargeBinary, UniqueConstraint, Date, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -14,6 +14,7 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(180), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(128))
     role: Mapped[str] = mapped_column(String(20))  # recruiter | candidate
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime,nullable=True)
 
 
 class Job(Base):
@@ -26,6 +27,10 @@ class Job(Base):
     location: Mapped[str] = mapped_column(String(120), default="İstanbul / Hibrit")
     description: Mapped[str] = mapped_column(Text)
     skills_json: Mapped[str] = mapped_column(Text)
+    preferred_skills_json: Mapped[str] = mapped_column(Text,default="[]",server_default="[]")
+    work_mode: Mapped[str] = mapped_column(String(20),default="unspecified",server_default="unspecified")
+    employment_type: Mapped[str] = mapped_column(String(20),default="unspecified",server_default="unspecified")
+    application_deadline: Mapped[date | None] = mapped_column(Date,nullable=True)
     status: Mapped[str] = mapped_column(String(20), default="draft", server_default="draft")
     version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
@@ -45,6 +50,7 @@ class Application(Base):
     job_snapshot_json: Mapped[str] = mapped_column(Text, default="", server_default="")
     cv_filename: Mapped[str] = mapped_column(String(260))
     cv_text: Mapped[str] = mapped_column(Text)
+    cover_letter: Mapped[str] = mapped_column(Text,default="",server_default="")
     sections_json: Mapped[str] = mapped_column(Text, default="{}")
     score: Mapped[float] = mapped_column(Float, default=0)
     skill_score: Mapped[float] = mapped_column(Float, default=0)
@@ -114,6 +120,36 @@ class ExamAnswer(Base):
     question: Mapped[ExamQuestion] = relationship(back_populates="answer")
 
 
+class ApplicationDraft(Base):
+    __tablename__ = "application_drafts"
+    __table_args__ = (UniqueConstraint("candidate_user_id","job_id",name="uq_draft_candidate_job"),)
+    id: Mapped[int] = mapped_column(Integer,primary_key=True)
+    candidate_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"),index=True)
+    job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id"),index=True)
+    cv_id: Mapped[int | None] = mapped_column(ForeignKey("candidate_cvs.id"),nullable=True)
+    full_name: Mapped[str] = mapped_column(String(160))
+    cover_letter: Mapped[str] = mapped_column(Text,default="")
+    job_version: Mapped[int] = mapped_column(Integer)
+    version: Mapped[int] = mapped_column(Integer,default=1)
+    job_snapshot_json: Mapped[str] = mapped_column(Text,default="{}")
+    last_request_id: Mapped[str | None] = mapped_column(String(36),nullable=True,unique=True)
+    last_payload_json: Mapped[str] = mapped_column(Text,default="")
+    submission_request_id: Mapped[str | None] = mapped_column(String(36),nullable=True,unique=True)
+    submitted_application_id: Mapped[int | None] = mapped_column(ForeignKey("applications.id"),nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime,default=datetime.utcnow)
+
+
+class AccountAction(Base):
+    __tablename__ = "account_actions"
+    token_hash: Mapped[str] = mapped_column(String(64),primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"),index=True)
+    purpose: Mapped[str] = mapped_column(String(20))
+    password_fingerprint: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime,default=datetime.utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime,nullable=True)
+
+
 class AuthSession(Base):
     __tablename__ = "auth_sessions"
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
@@ -133,6 +169,7 @@ class RecruiterReview(Base):
     strengths: Mapped[str] = mapped_column(Text, default="")
     verification: Mapped[str] = mapped_column(Text, default="")
     rationale: Mapped[str] = mapped_column(Text, default="")
+    ratings_json: Mapped[str] = mapped_column(Text,default="{}",server_default="{}")
     request_id: Mapped[str] = mapped_column(String(36), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 

@@ -1,7 +1,7 @@
 import json
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import secrets
@@ -26,6 +26,9 @@ from .exam_gen import generate_questions, pack_question
 from .exam_grade import grade
 from .gap import build_gap
 from .matcher import match_cv
+from .accounts import router as accounts_router
+from .drafts import router as drafts_router
+from .reporting import router as reporting_router
 from .notifications import router as notifications_router
 from .notification_events import assessment_submitted
 from .withdrawals import router as withdrawals_router,lock_active_application
@@ -39,7 +42,7 @@ from .process_history import record_transition, timeline
 from .candidate_tracking import migrate_candidate_ownership, owns_exam
 from .cv_library import owned_cv, metadata as cv_metadata, store_cv, parse_upload, MIME, MAX_FILES, MAX_BYTES
 from .job_workflow import migrate_job_workflow, job_state, snapshot, application_basis, get_job, require_open, lock_open_job, edit_job, save_revision, repeated_revision
-from .models import Application, Assessment, ExamAnswer, ExamQuestion, Job, User, RecruiterReview, JobRevision, CandidateCV
+from .models import Application, Assessment, ExamAnswer, ExamQuestion, Job, User, RecruiterReview, JobRevision, CandidateCV, ApplicationDraft
 from .security import COOKIE, ORIGINS, PRODUCTION, DUMMY_HASH, hash_password, verify_password, current_user, issue_session, rate_principal
 
 STAGES = ("basvuru", "on_eleme", "sinav", "mulakat", "teklif", "elendi", "geri_cekildi")
@@ -47,6 +50,8 @@ STAGES = ("basvuru", "on_eleme", "sinav", "mulakat", "teklif", "elendi", "geri_c
 @asynccontextmanager
 async def lifespan(app):
     Base.metadata.create_all(bind=engine)
+    from .feature_migrations import migrate_feature_fields
+    migrate_feature_fields(engine)
     migrate_candidate_ownership(engine)
     migrate_job_workflow(engine)
     migrate_assessments()
@@ -54,6 +59,9 @@ async def lifespan(app):
 
 app = FastAPI(title="CvDoJo", version="1.0.0", lifespan=lifespan,
               docs_url=None if PRODUCTION else "/docs", redoc_url=None)
+app.include_router(accounts_router)
+app.include_router(drafts_router)
+app.include_router(reporting_router)
 app.include_router(interviews_router)
 app.include_router(messages_router)
 app.include_router(profiles_router)
@@ -81,7 +89,7 @@ async def security_headers(request: Request, call_next):
         if length > 6 * 1024 * 1024:
             return JSONResponse({"detail": "İstek boyutu sınırı aşıldı."}, status_code=413)
     now = monotonic()
-    is_auth = request.method == "POST" and request.url.path in {"/auth/login", "/auth/register"}
+    is_auth = request.method == "POST" and request.url.path in {"/auth/login", "/auth/register","/auth/password/forgot","/auth/password/reset","/auth/email/verify","/account/password","/account/email/verify-request"}
     principal = "ip:" + (request.client.host if request.client else "unknown") if is_auth else rate_principal(request)
     key = (principal, "auth" if is_auth else "api")
     with _rate_lock:
@@ -120,8 +128,12 @@ class JobBody(BaseModel):
     location: str = Field(default="Belirtilmedi", max_length=120)
     description: str = Field(default="", max_length=12000)
     skills: list[str] = Field(default_factory=list, max_length=50)
+    preferred_skills: list[str] = Field(default_factory=list,max_length=50)
+    work_mode: Literal["unspecified","onsite","hybrid","remote"] = "unspecified"
+    employment_type: Literal["unspecified","full_time","part_time","contract","internship"] = "unspecified"
+    application_deadline: date | None = None
 
-    @field_validator("skills")
+    @field_validator("skills","preferred_skills")
     @classmethod
     def clean_skills(cls, skills):
         result=[]
@@ -166,6 +178,12 @@ class CompareBody(BaseModel):
     application_ids: list[StrictInt] = Field(min_length=2, max_length=3, strict=True)
 
 
+class RatingBody(BaseModel):
+    model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
+    score: StrictInt=Field(ge=1,le=5)
+    evidence: str=Field(min_length=10,max_length=1500)
+
+
 class ReviewBody(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     request_id: UUID
@@ -174,6 +192,7 @@ class ReviewBody(BaseModel):
     verification: str = Field(default="", max_length=2000)
     decision: Literal["undecided", "advance", "hold", "reject"] = "undecided"
     rationale: str = Field(default="", max_length=3000)
+    ratings: dict[Literal["technical","communication","problem_solving"],RatingBody] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def require_rationale(self):
@@ -219,6 +238,9 @@ def job_dict(job: Job, application_count: int | None = None) -> dict:
         "location": job.location,
         "description": job.description,
         "skills": json.loads(job.skills_json or "[]"),
+        "preferred_skills": json.loads(job.preferred_skills_json or "[]"),
+        "work_mode":job.work_mode,"employment_type":job.employment_type,
+        "application_deadline":job.application_deadline.isoformat() if job.application_deadline else None,
         "created_at": job.created_at.isoformat(),
         "status": job.status, "version": job.version,
         "updated_at": (job.updated_at or job.created_at).isoformat()+"Z",
@@ -246,6 +268,7 @@ def application_dict(item: Application, include_explanation: bool = True) -> dic
         "full_name": item.full_name,
         "email": item.email,
         "cv_filename": item.cv_filename,
+        "cover_letter":item.cover_letter,
         "cv_text": item.cv_text,
         "sections": json.loads(item.sections_json or "{}"),
         "score": item.score,
@@ -357,7 +380,7 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)):
 
 @app.get("/jobs")
 def list_jobs(db: Session = Depends(get_db)):
-    return [job_dict(job) for job in db.query(Job).filter(Job.status=="published").order_by(Job.id.asc()).all()]
+    return [job_dict(job) for job in db.query(Job).filter(Job.status=="published",or_(Job.application_deadline.is_(None),Job.application_deadline>=datetime.now(timezone(timedelta(hours=3))).date())).order_by(Job.id.asc()).all()]
 
 
 @app.get("/recruiter/jobs")
@@ -367,12 +390,14 @@ def recruiter_jobs(_: dict = Depends(require_recruiter), db: Session = Depends(g
 
 @app.post("/jobs")
 def create_job(body: JobBody, user: dict = Depends(require_recruiter), db: Session = Depends(get_db)):
-    data=body.model_dump(exclude={"request_id"})
+    data=body.model_dump(mode="json",exclude={"request_id"})
     repeated=repeated_revision(db,body.request_id,user,{**data,"status":"draft"},"Taslak ilan oluşturuldu.")
     if repeated:
         return job_dict(repeated,len(repeated.applications))
     skills=data.pop("skills")
-    job=Job(**data,skills_json=json.dumps(skills,ensure_ascii=False),status="draft",version=1)
+    preferred=data.pop("preferred_skills")
+    if data.get("application_deadline"):data["application_deadline"]=date.fromisoformat(data["application_deadline"])
+    job=Job(**data,skills_json=json.dumps(skills,ensure_ascii=False),preferred_skills_json=json.dumps(preferred,ensure_ascii=False),status="draft",version=1)
     db.add(job);db.flush()
     save_revision(db,job,{},job_state(job),user,"Taslak ilan oluşturuldu.",body.request_id,"created")
     db.commit();db.refresh(job)
@@ -454,7 +479,10 @@ def rename_library_cv(cv_id:int,body:CVTitleBody,user:dict=Depends(require_candi
 
 @app.delete("/candidate/cvs/{cv_id}")
 def delete_library_cv(cv_id:int,user:dict=Depends(require_candidate),db:Session=Depends(get_db)):
-    doc=owned_cv(db,user,cv_id);db.delete(doc);db.commit()
+    doc=owned_cv(db,user,cv_id)
+    db.query(ApplicationDraft).filter(ApplicationDraft.cv_id==doc.id,ApplicationDraft.submitted_application_id.is_(None)).update({"cv_id":None,"version":ApplicationDraft.version+1},synchronize_session=False)
+    db.query(ApplicationDraft).filter(ApplicationDraft.cv_id==doc.id,ApplicationDraft.submitted_application_id.is_not(None)).update({"cv_id":None},synchronize_session=False)
+    db.delete(doc);db.commit()
     return {"ok":True}
 
 
@@ -486,7 +514,7 @@ def candidate_application(application_id:int,user:dict=Depends(require_candidate
     detail=application_dict(item)
     # Explicit candidate projection: internal notes, transition reasons, recruiter
     # identities and hiring/composite scores never enter this response.
-    public={key:detail[key] for key in ("job_basis","cv_filename","skill_score","semantic_score","summary","matched_skills","missing_skills","extra_skills","explanation")}
+    public={key:detail[key] for key in ("job_basis","cv_filename","skill_score","semantic_score","summary","matched_skills","missing_skills","extra_skills","explanation","cover_letter")}
     return {**candidate_application_summary(item),**public}
 
 
@@ -554,7 +582,7 @@ def _review_dict(review: RecruiterReview) -> dict:
     return {"id": review.id, "application_id": review.application_id,
             "author_name": review.author_name, "created_at": review.created_at.isoformat() + "Z",
             "note": review.note, "strengths": review.strengths, "verification": review.verification,
-            "decision": review.decision, "rationale": review.rationale}
+            "decision": review.decision, "rationale": review.rationale,"ratings":json.loads(review.ratings_json or "{}")}
 
 
 def _review_application(application_id: int, db: Session):
@@ -581,6 +609,7 @@ def create_review(application_id: int, body: ReviewBody,
     _review_application(application_id, db)
     author = db.query(User).filter(User.email == user["sub"]).one()
     fields = {key: getattr(body, key) for key in ("note", "strengths", "verification", "decision", "rationale")}
+    fields["ratings_json"]=json.dumps({key:value.model_dump() for key,value in body.ratings.items()},sort_keys=True,ensure_ascii=False)
     def same_request(existing):
         if existing.application_id != application_id or existing.author_id != author.id or any(getattr(existing, key) != value for key, value in fields.items()):
             raise HTTPException(409, "Bu kayıt isteği farklı içerikle kullanılmış. Formu yenileyin.")
@@ -636,6 +665,7 @@ async def create_application(
     email: str = Form(...),
     cv: UploadFile | None = File(default=None),
     cv_id: int | None = Form(default=None,ge=1,le=2147483647),
+    cover_letter: str = Form(default="",max_length=6000),
     user: dict = Depends(current_user),
     db: Session = Depends(get_db),
 ):
@@ -670,6 +700,7 @@ async def create_application(
         full_name=name,
         email=email.strip().lower(),
         cv_filename=safe_name,
+        cover_letter=cover_letter.strip(),
         cv_text=text,
         sections_json=json.dumps(split_sections(text), ensure_ascii=False),
         score=result["score"],
@@ -691,7 +722,7 @@ async def create_application(
 @app.get("/stats")
 def stats(_: dict = Depends(require_recruiter), db: Session = Depends(get_db)):
     applications = db.query(Application).all()
-    jobs = db.query(Job).filter(Job.status=="published").count()
+    jobs = db.query(Job).filter(Job.status=="published",or_(Job.application_deadline.is_(None),Job.application_deadline>=datetime.now(timezone(timedelta(hours=3))).date())).count()
     scores = [item.score for item in applications]
     average = round(sum(scores) / len(scores), 1) if scores else 0
     by_stage = {stage: 0 for stage in STAGES}

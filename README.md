@@ -33,6 +33,20 @@ cd backend
 
 Önceki SHA-256 parola biçimi kabul edilmez. Eski hesapların şifrelerini yönetici aracılığıyla yenileyin veya yeni kurumsal hesap tanımlayın. Mevcut başvuru ve sınav verileri silinmez. Yeni kurulumda hesap, ilan veya başvuru otomatik oluşturulmaz. İlanlar İK panelinden yayımlanır.
 
+## Aday ve İK iş akışları
+
+- İK ilanlarında çalışma biçimi, istihdam türü, son başvuru tarihi ve tercih edilen yetkinlikler tanımlanabilir. Süresi dolan ilanlara yeni başvuru alınmaz. Tercih edilen yetkinlikler CV puanına eklenmez.
+- Adaylar CV seçimini ve ön yazısını kendi hesaplarında taslak olarak saklayıp daha sonra gönderebilir. Taslak bir başvuru değildir; gönderim sırasında güncel ilan koşulları yeniden kontrol edilir.
+- İK değerlendirmelerinde teknik yetkinlik, iletişim ve problem çözme için 1–5 puan ve somut gözlem kaydedilebilir. Bu kayıtlar başvuru aşamasını veya CV puanını kendiliğinden değiştirmez.
+- Görüşmeler `.ics` dosyasıyla takvime aktarılır. Tarih değiştiğinde veya görüşme iptal edildiğinde güncel dosya tekrar indirilip takvim uygulamasına aktarılmalıdır; sürekli takvim eşitlemesi yapılmaz.
+- İK raporları tarih ve pozisyonla filtrelenebilir; CSV dışa aktarımı desteklenir. Tarihler Türkiye saatine göre başvuru tarihini filtreler. Geçmişte kaydı tutulmamış süreler ölçülmüş gibi gösterilmez; teklif sayısı işe başlayan kişi sayısı değildir.
+
+## E-posta ve hesap ayarları
+
+Hesap ayarlarında mevcut şifreyle şifre değiştirilebilir; işlem tüm mevcut oturumları kapatır. E-posta doğrulama ve unutulan şifre bağlantıları için `backend/.env.example` içindeki `PUBLIC_APP_URL` ve `SMTP_*` değişkenlerini sunucu ortamında tanımlayın. Örnek dosya kendiliğinden yüklenmez; gizli değerleri Git'e eklemeyin. SMTP hizmeti henüz yapılandırılmadığında arayüz bunu açıkça belirtir ve e-posta gönderme işlemini açmaz.
+
+SMTP bağlantısı STARTTLS veya SSL kullanır. Kullanıcı adı tanımlanırsa SMTP şifresi de gereklidir. Üretimde `PUBLIC_APP_URL` HTTPS olmalıdır. Bağlantılar süreli ve tek kullanımlıktır; şifre sıfırlama bağlantısının kullanımı mevcut oturumları kapatır. Yapılandırma kontrolü hizmetin erişilebilirliğini garanti etmez; canlıya almadan önce sağlayıcı üzerinden gerçek teslimatı doğrulayın.
+
 ## Doğrulama
 
 ```powershell
