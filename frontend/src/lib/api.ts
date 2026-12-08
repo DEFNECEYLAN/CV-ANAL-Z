@@ -1,3 +1,4 @@
+import type {AttendanceInput,InterviewWorkspace,WorksheetInput,InterviewWorksheet,WorksheetHistory} from "./types";
 import type {ApplicationDraft,DraftInput,AccountInfo,RecruiterReport} from "./types";
 import type { NotificationSummary, NotificationPage, NotificationKind, ApplicationWithdrawal, SavedPosition, SavedPositionPage, SavedPositionView, CandidateProfile, ProfileData, ApplicationProfile, ConversationMessage, MessagePage, Interview, InterviewInput, InterviewChange, InterviewPage, InterviewAgenda, InterviewHistory, CVComparison, CVDocument, CVLibrary, CVPreview, PrivateCVAnalysis, CandidateApplicationPage, CandidateApplicationDetail, JobInput, JobUpdate, JobHistoryPage, StageChangeInput, TimelinePage, ReviewPage, RecruiterReview, ReviewInput, CandidateComparison, Application, ExamLink, ExamPaper, Job, Session, Stats } from "./types";
 
@@ -81,6 +82,10 @@ export const api = {
   messages: (id:number,options:{before?:number;after?:number;tracked?:number[]}={}) => {const params=new URLSearchParams();if(options.before)params.set("before_id",String(options.before));if(options.after!==undefined)params.set("after_id",String(options.after));for(const value of options.tracked||[])params.append("tracked_ids",String(value));return request<MessagePage>(`/applications/${id}/messages?${params}`);},
   sendMessage: (id:number,body:{request_id:string;body:string}) => request<ConversationMessage>(`/applications/${id}/messages`,{method:"POST",body:JSON.stringify(body)}),
   readMessages: (id:number,message_ids:number[]) => request<{read_ids:number[]}>(`/applications/${id}/messages/read`,{method:"POST",body:JSON.stringify({message_ids})}),
+  interviewAttendance: (id:number,iid:number,body:AttendanceInput) => request<Interview>(`/applications/${id}/interviews/${iid}/attendance`,{method:"POST",body:JSON.stringify(body)}),
+  interviewWorkspace: (id:number,iid:number) => request<InterviewWorkspace>(`/applications/${id}/interviews/${iid}/worksheet`),
+  saveInterviewWorksheet: (id:number,iid:number,body:WorksheetInput) => request<InterviewWorksheet>(`/applications/${id}/interviews/${iid}/worksheet`,{method:"PUT",body:JSON.stringify(body)}),
+  interviewWorksheetHistory: (id:number,iid:number,before?:number) => request<WorksheetHistory>(`/applications/${id}/interviews/${iid}/worksheet/history${before?`?before_id=${before}`:""}`),
   interviews: (id:number,before?:number) => request<InterviewPage>(`/applications/${id}/interviews${before?`?before_id=${before}`:""}`),
   scheduleInterview: (id:number,body:InterviewInput) => request<Interview>(`/applications/${id}/interviews`,{method:"POST",body:JSON.stringify(body)}),
   updateInterview: (id:number,interviewId:number,body:InterviewChange) => request<Interview>(`/applications/${id}/interviews/${interviewId}`,{method:"PATCH",body:JSON.stringify(body)}),

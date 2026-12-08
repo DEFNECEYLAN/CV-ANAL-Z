@@ -36,6 +36,7 @@ from .saved_jobs import router as saved_jobs_router
 from .profiles import router as profiles_router
 from .messages import router as messages_router
 from .interviews import router as interviews_router
+from .interview_workspace import router as interview_workspace_router
 from .explanation import explain_cv
 from .cv_comparison import analyze_document, compare_documents
 from .process_history import record_transition, timeline
@@ -63,6 +64,7 @@ app.include_router(accounts_router)
 app.include_router(drafts_router)
 app.include_router(reporting_router)
 app.include_router(interviews_router)
+app.include_router(interview_workspace_router)
 app.include_router(messages_router)
 app.include_router(profiles_router)
 app.include_router(saved_jobs_router)

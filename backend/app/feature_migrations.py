@@ -7,6 +7,7 @@ def migrate_feature_fields(engine):
         "jobs":{"preferred_skills_json":"TEXT NOT NULL DEFAULT '[]'","work_mode":"VARCHAR(20) NOT NULL DEFAULT 'unspecified'","employment_type":"VARCHAR(20) NOT NULL DEFAULT 'unspecified'","application_deadline":"DATE"},
         "applications":{"cover_letter":"TEXT NOT NULL DEFAULT ''"},
         "recruiter_reviews":{"ratings_json":"TEXT NOT NULL DEFAULT '{}'"},
+        "interviews":{"purpose":"VARCHAR(20) NOT NULL DEFAULT 'technical'"},
     }
     with engine.begin() as connection:
         if engine.dialect.name=="sqlite" and not connection.connection.driver_connection.in_transaction:

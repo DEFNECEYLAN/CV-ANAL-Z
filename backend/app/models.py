@@ -227,6 +227,7 @@ class Interview(Base):
     starts_at: Mapped[datetime] = mapped_column(DateTime, index=True)
     ends_at: Mapped[datetime] = mapped_column(DateTime, index=True)
     kind: Mapped[str] = mapped_column(String(20))
+    purpose: Mapped[str] = mapped_column(String(20),default="technical",server_default="technical")
     location: Mapped[str] = mapped_column(String(500), default="")
     meeting_url: Mapped[str] = mapped_column(String(1500), default="")
     instructions: Mapped[str] = mapped_column(Text, default="")
@@ -235,6 +236,36 @@ class Interview(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     application: Mapped[Application] = relationship()
+    replies: Mapped[list["InterviewReply"]] = relationship(order_by="InterviewReply.id")
+
+
+class InterviewReply(Base):
+    __tablename__ = "interview_replies"
+    id: Mapped[int] = mapped_column(Integer,primary_key=True)
+    interview_id: Mapped[int] = mapped_column(ForeignKey("interviews.id"),index=True)
+    schedule_version: Mapped[int] = mapped_column(Integer)
+    candidate_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    answer: Mapped[str] = mapped_column(String(24))
+    reason: Mapped[str] = mapped_column(Text,default="")
+    preferred_slot: Mapped[str] = mapped_column(String(300),default="")
+    request_id: Mapped[str] = mapped_column(String(36),unique=True)
+    payload_json: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime,default=datetime.utcnow)
+
+
+class InterviewWorksheetRevision(Base):
+    __tablename__ = "interview_worksheet_revisions"
+    __table_args__ = (UniqueConstraint("interview_id","version",name="uq_interview_worksheet_version"),)
+    id: Mapped[int] = mapped_column(Integer,primary_key=True)
+    interview_id: Mapped[int] = mapped_column(ForeignKey("interviews.id"),index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    questions_json: Mapped[str] = mapped_column(Text,default="[]")
+    notes: Mapped[str] = mapped_column(Text,default="")
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    author_name: Mapped[str] = mapped_column(String(120))
+    request_id: Mapped[str] = mapped_column(String(36),unique=True)
+    payload_json: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime,default=datetime.utcnow)
 
 
 class InterviewRevision(Base):

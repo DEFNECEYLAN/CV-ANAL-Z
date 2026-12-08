@@ -168,9 +168,9 @@ export type CVComparison = {
   skills: {skill:string;left:AnalysisExplanation["skills"][number];right:AnalysisExplanation["skills"][number];change:"new_match"|"removed_match"|"became_direct"|"became_inferred"|"evidence_changed"|"unchanged"}[];
 };
 
-export type InterviewState = {title:string;starts_at:string;ends_at:string;kind:"online"|"onsite"|"phone";location:string;meeting_url:string;instructions:string;status:"scheduled"|"cancelled";version:number};
-export type Interview = InterviewState & {id:number;application_id:number;job_title:string;candidate_name:string;organizer_name:string;updated_at:string};
-export type InterviewInput = {request_id:string;title:string;starts_at:string;duration_minutes:number;kind:InterviewState["kind"];location:string;meeting_url:string;instructions:string};
+export type InterviewState = {title:string;starts_at:string;ends_at:string;kind:"online"|"onsite"|"phone";purpose?:"technical"|"hr"|"project";location:string;meeting_url:string;instructions:string;status:"scheduled"|"cancelled";version:number};
+export type Interview = InterviewState & {id:number;application_id:number;job_title:string;candidate_name:string;organizer_name:string;updated_at:string;attendance_open?:boolean;attendance?:InterviewAttendance|null};
+export type InterviewInput = {request_id:string;title:string;starts_at:string;duration_minutes:number;kind:InterviewState["kind"];purpose?:InterviewState["purpose"];location:string;meeting_url:string;instructions:string};
 export type InterviewChange = InterviewInput & {expected_version:number;reason:string};
 export type InterviewPage = {items:Interview[];next_cursor:number|null};
 export type InterviewAgenda = {items:Interview[];next_offset:number|null};
@@ -202,3 +202,11 @@ export type ApplicationDraft={id:number;job_id:number;job_title:string;job_versi
 export type DraftInput={request_id:string;expected_version:number;job_version:number;cv_id:number|null;full_name:string;cover_letter:string};
 export type AccountInfo={name:string;email:string;email_verified:boolean;email_service_ready:boolean};
 export type RecruiterReport={generated_at:string;total_applications:number;start:string|null;end:string|null;stages:{stage:string;count:number;average_current_wait_days:number|null;measured_wait_count:number;average_completed_days:number|null;completed_transitions:number}[];jobs:{job_id:number;title:string;applications:number;average_cv_score:number;offers:number;rejected:number;withdrawn:number}[];outcomes:{offers:number;rejected:number;withdrawn:number}};
+
+export type InterviewAttendance={id:number;answer:"confirmed"|"reschedule_requested";reason:string;preferred_slot:string;schedule_version:number;created_at:string};
+export type AttendanceInput={request_id:string;expected_version:number;expected_reply_id:number|null;answer:InterviewAttendance["answer"];reason:string;preferred_slot:string};
+export type InterviewQuestion={id:string;prompt:string;note:string};
+export type InterviewWorksheet={version:number;questions:InterviewQuestion[];notes:string;author_name:string|null;updated_at:string|null};
+export type InterviewWorkspace={interview:Interview;candidate:{name:string;job_title:string;summary:string;matched_skills:string[];missing_skills:string[];cv_sections:Record<string,string>};worksheet:InterviewWorksheet;suggestions:string[]};
+export type WorksheetInput={request_id:string;expected_version:number;questions:InterviewQuestion[];notes:string};
+export type WorksheetHistory={items:(InterviewWorksheet&{id:number})[];next_cursor:number|null};

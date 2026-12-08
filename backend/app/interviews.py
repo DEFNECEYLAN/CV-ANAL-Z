@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator, HttpUrl
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy import or_
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from .notification_events import interview_changed
 from .database import get_db
@@ -30,6 +30,7 @@ class ScheduleBody(BaseModel):
     starts_at: datetime
     duration_minutes: StrictInt = Field(ge=15, le=240)
     kind: Literal["online", "onsite", "phone"]
+    purpose: Literal["technical","hr","project"] = "technical"
     location: str = Field(default="", max_length=500)
     meeting_url: str = Field(default="", max_length=1500)
     instructions: str = Field(default="", max_length=4000)
@@ -93,12 +94,15 @@ def application(db, user, application_id):
 
 def state(item):
     return {"title":item.title,"starts_at":item.starts_at.isoformat()+"Z","ends_at":item.ends_at.isoformat()+"Z",
-            "kind":item.kind,"location":item.location,"meeting_url":item.meeting_url,"instructions":item.instructions,
+            "kind":item.kind,"purpose":item.purpose,"location":item.location,"meeting_url":item.meeting_url,"instructions":item.instructions,
             "status":item.status,"version":item.version}
 
 
 def pack(item):
+    reply=next((row for row in reversed(item.replies) if row.schedule_version==item.version),None)
     return {**state(item),"id":item.id,"application_id":item.application_id,
+            "attendance_open":item.status=="scheduled" and item.starts_at>now() and item.application.stage not in {"elendi","geri_cekildi"},
+            "attendance":{"id":reply.id,"answer":reply.answer,"reason":reply.reason,"preferred_slot":reply.preferred_slot,"schedule_version":reply.schedule_version,"created_at":reply.created_at.isoformat()+"Z"} if reply else None,
             "job_title":application_basis(item.application)["title"],"candidate_name":item.application.full_name,
             "organizer_name":item.organizer_name,"updated_at":item.updated_at.isoformat()+"Z"}
 
@@ -162,7 +166,8 @@ def mutate(db,user,app_id,body,interview_id=None,cancel=False):
         if item:conflicts=conflicts.filter(Interview.id!=item.id)
         if conflicts.first():raise HTTPException(409,"Adayın veya görüşmeyi düzenleyen İK kullanıcısının bu saatlerde başka bir görüşmesi var.")
         values={"title":body.title,"starts_at":start,"ends_at":end,"kind":body.kind,"location":body.location,
-                "meeting_url":body.meeting_url,"instructions":body.instructions,"status":"scheduled"}
+                "meeting_url":body.meeting_url,"instructions":body.instructions,"status":"scheduled",
+                "purpose":item.purpose if item and "purpose" not in body.model_fields_set else body.purpose}
     if item:
         count=db.query(Interview).filter(Interview.id==item.id,Interview.version==body.expected_version,Interview.status=="scheduled").update(
             {**values,"version":body.expected_version+1,"updated_at":now()},synchronize_session=False)
@@ -193,7 +198,7 @@ def mutate(db,user,app_id,body,interview_id=None,cancel=False):
 @router.get("/applications/{application_id}/interviews")
 def interviews(application_id:int,before_id:int|None=Query(None,gt=0,le=2147483647),limit:int=Query(20,ge=1,le=50),user=Depends(current_user),db:Session=Depends(get_db)):
     application(db,user,application_id)
-    query=db.query(Interview).options(joinedload(Interview.application)).filter(Interview.application_id==application_id)
+    query=db.query(Interview).options(joinedload(Interview.application),selectinload(Interview.replies)).filter(Interview.application_id==application_id)
     if before_id is not None:query=query.filter(Interview.id<before_id)
     rows=query.order_by(Interview.id.desc()).limit(limit+1).all()
     return {"items":[pack(row) for row in rows[:limit]],"next_cursor":rows[limit-1].id if len(rows)>limit else None}
@@ -227,7 +232,7 @@ def history(application_id:int,interview_id:int,before_id:int|None=Query(None,gt
 
 @router.get("/candidate/interviews")
 def agenda(view:Literal["upcoming","past","cancelled"]="upcoming",offset:int=Query(0,ge=0,le=10000),limit:int=Query(20,ge=1,le=50),user=Depends(candidate),db:Session=Depends(get_db)):
-    query=db.query(Interview).join(Application,Interview.application_id==Application.id).options(joinedload(Interview.application)).filter(Application.candidate_user_id==user["user_id"])
+    query=db.query(Interview).join(Application,Interview.application_id==Application.id).options(joinedload(Interview.application),selectinload(Interview.replies)).filter(Application.candidate_user_id==user["user_id"])
     if view=="cancelled":query=query.filter(Interview.status=="cancelled").order_by(Interview.updated_at.desc(),Interview.id.desc())
     elif view=="past":query=query.filter(Interview.status=="scheduled",Interview.ends_at<=now()).order_by(Interview.starts_at.desc(),Interview.id.desc())
     else:query=query.filter(Interview.status=="scheduled",Interview.ends_at>now()).order_by(Interview.starts_at,Interview.id)

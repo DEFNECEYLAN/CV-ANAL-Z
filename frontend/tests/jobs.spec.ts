@@ -3,7 +3,7 @@ import path from "node:path";
 import {test,expect} from "@playwright/test";
 
 test("draft publication, snapshots, editing and closure preserve prior applications",async({page,browser})=>{
- test.setTimeout(60000);
+ test.setTimeout(90000);
  const script=`
 import sys
 sys.path.insert(0,'../backend')
@@ -21,12 +21,14 @@ with SessionLocal() as db:
  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
  await page.goto("/giris");await page.getByLabel("E-posta adresi").fill("jobs-hr@example.com");await page.getByLabel("Şifre",{exact:true}).fill("Jobs-HR-Password!");await page.getByRole("button",{name:"Giriş yap",exact:true}).click();
  await expect(page.getByRole("heading",{name:"Aday panosu",exact:true})).toBeVisible();await page.getByRole("link",{name:"İlanlar",exact:true}).click();
+ await expect(page.getByRole("form",{name:"İlan düzenleme formu"})).toHaveCount(0);await page.getByRole("link",{name:"Yeni ilan oluştur",exact:false}).click();await expect(page).toHaveURL(/\/ik\/ilanlar\/yeni$/);
  const editor=page.getByRole("form",{name:"İlan düzenleme formu"});
  await editor.getByLabel("Başlık",{exact:true}).fill(title);
  await editor.getByLabel("Çalışma biçimi",{exact:true}).selectOption("hybrid");await editor.getByLabel("İstihdam türü",{exact:true}).selectOption("full_time");await editor.getByLabel("Tercih edilen yetkinlikler (virgülle)",{exact:true}).fill("Docker");
  const draftResponse=page.waitForResponse(r=>r.url().endsWith("/api/jobs")&&r.request().method()==="POST");
  await editor.getByRole("button",{name:"Taslağı kaydet",exact:true}).click();
  const draft=await (await draftResponse).json();expect(draft.status).toBe("draft");expect(draft.work_mode).toBe("hybrid");expect(draft.employment_type).toBe("full_time");expect(draft.preferred_skills).toEqual(["Docker"]);
+ await expect(page).toHaveURL(new RegExp(`/ik/ilanlar/${draft.id}/duzenle$`));await expect(editor.getByLabel("Başlık",{exact:true})).toHaveValue(title);await page.getByRole("button",{name:"Kaydedilen ilanı önizle",exact:true}).click();await expect(page.getByRole("region",{name:"Kaydedilen ilan önizlemesi"}).getByRole("heading",{name:title,exact:true})).toBeVisible();await page.getByRole("button",{name:"Düzenle",exact:true}).click();
  expect((await (await page.request.get("/api/jobs")).json()).some((j:{id:number})=>j.id===draft.id)).toBe(false);
  await editor.getByLabel("İlan durumu",{exact:true}).selectOption("published");
  await editor.getByLabel("Değişiklik gerekçesi",{exact:true}).fill("İlanın pozisyon gereksinimleri kontrol edilerek yayıma açılıyor.");
@@ -49,9 +51,10 @@ with SessionLocal() as db:
  await editor.getByLabel("İlan durumu",{exact:true}).selectOption("closed");await editor.getByLabel("Değişiklik gerekçesi",{exact:true}).fill("Başvuru dönemi tamamlandığı için yeni başvurular kapatıldı.");await editor.getByRole("button",{name:"Değişiklikleri kaydet",exact:true}).click();await expect(editor.getByRole("status")).toContainText("İlan güncellendi");
  await candidate.getByRole("button",{name:"Analiz et ve başvur",exact:true}).click();await expect(candidate.getByText("Bu ilan yeni başvuruya açık değil.",{exact:false})).toBeVisible();
  expect((await (await candidate.request.get("/api/jobs")).json()).some((j:{id:number})=>j.id===draft.id)).toBe(false);
+ await page.setViewportSize({width:1440,height:1000});await page.screenshot({path:"../work/job-compose-desktop.png",fullPage:true});for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);if(width===390)await page.screenshot({path:"../work/job-compose-mobile.png",fullPage:true});}await page.getByRole("button",{name:"İlanlara dön",exact:false}).click();await expect(page).toHaveURL(/\/ik\/ilanlar$/);
  const card=page.locator(".job-record").filter({has:page.getByRole("heading",{name:title,exact:true})});await card.getByRole("button",{name:`${title} değişiklik geçmişi`,exact:true}).click();
  const history=card.getByRole("region",{name:"İlan değişiklik geçmişi"});await expect(history.getByText("Sürüm 4",{exact:true})).toBeVisible();await expect(history.getByText("Sürüm 1",{exact:true})).toBeVisible();await history.getByText("Değişen alanları göster",{exact:true}).first().click();await expect(history.getByText("Sonra: Kapalı",{exact:true})).toBeVisible();
- await page.setViewportSize({width:1440,height:1000});await card.screenshot({path:"../work/job-lifecycle-history.png"});await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await editor.screenshot({path:"../work/job-lifecycle-mobile.png"});
+ await page.setViewportSize({width:1440,height:1000});await card.screenshot({path:"../work/job-lifecycle-history.png"});await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await card.screenshot({path:"../work/job-lifecycle-mobile.png"});
  await page.goto(`/ik/aday/${application.id}`);const basis=page.getByRole("region",{name:"Değerlendirmeye esas ilan koşulları"});await basis.getByText("İlan metnini ve gereksinimleri göster",{exact:true}).click();await expect(basis.getByText("Yetkinlikler: Python, SQL",{exact:true})).toBeVisible();
  await context.close();expect(errors).toEqual([]);
 });

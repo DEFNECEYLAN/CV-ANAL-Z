@@ -1,0 +1,8 @@
+"use client";
+import Image from "next/image";
+import {useState} from "react";
+
+export function IntroductionVideo(){
+ const [started,setStarted]=useState(false);const [error,setError]=useState(false);
+ return <div className="home-film"><div className="home-film-copy"><p className="eyebrow">KISA TANITIM · 10 SANİYE</p><h3>Süreci bir de izleyin.</h3><p>Pozisyon seçiminden CV analizine ve işe hazırlığa uzanan yolu bu kısa animasyonda keşfedin.</p><p className="home-film-note">Oynat düğmesine basarak sesli izleyebilirsiniz.</p><p className="home-film-note">Animasyon, süreci temsili olarak anlatır; işe alım sonucu garantisi vermez.</p></div><div className="home-film-player">{started?<><video controls autoPlay playsInline preload="metadata" poster="/videos/cvdojo-tanitim-kapak.jpg?v=original" aria-label="CvDoJo süreci tanıtım videosu" onError={()=>setError(true)}><source src="/videos/cvdojo-tanitim.mp4?v=original" type="video/mp4" onError={()=>setError(true)}/>Tarayıcınız video oynatmayı desteklemiyor.</video>{error&&<p role="alert" className="home-film-error">Video yüklenemedi. <button type="button" onClick={()=>{setStarted(false);setError(false);}}>Yeniden dene</button> veya <a href="/videos/cvdojo-tanitim.mp4" download>videoyu indir</a>.</p>}</>:<button type="button" className="home-film-cover" onClick={()=>setStarted(true)} aria-label="CvDoJo tanıtım videosunu oynat"><Image src="/videos/cvdojo-tanitim-kapak.jpg?v=original" width={1280} height={720} alt="CvDoJo tanıtım animasyonundan bir sahne" unoptimized/><span className="home-film-play"><span aria-hidden="true">▶</span>Tanıtımı izle <small>00:10</small></span></button>}</div></div>;
+}
