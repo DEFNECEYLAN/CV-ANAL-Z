@@ -17,11 +17,13 @@ Uzun ömürlü `VERCEL_TOKEN` GitHub secret'ına ihtiyaç yoktur. Vercel'in OIDC
 - Issuer: `https://token.actions.githubusercontent.com`
 - Repository: `DEFNECEYLAN/CV-ANAL-Z`
 - Ref: `refs/heads/main`
-- Workflow: `DEFNECEYLAN/CV-ANAL-Z/.github/workflows/ci-cd.yml@refs/heads/main`
+- Workflow: `DEFNECEYLAN/CV-ANAL-Z/.github/workflows/ci-cd.yml@refs/heads/main`; yalnızca kimlik kontrolü yapan `oidc-check.yml` de aynı dal ve ortam kısıtlarıyla izinlidir.
 - GitHub environment: `production`; bu ortam yalnızca `main` dalına açıktır.
 - Vercel projesi: `cv-anal-z`; izin verilen komut `deploy`.
 
 `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` ve `VERCEL_OIDC_POLICY_ID` GitHub repository variables olarak ayarlanmıştır. Bunlar gizli değer değildir. Veritabanı bağlantısı ve JWT anahtarı Vercel'de kalır; test işlerine verilmez. Üçüncü taraf Actions sürümleri commit SHA ile sabitlenmiştir.
+
+GitHub'ın bu depoya verdiği OIDC subject, adlarla birlikte sabit kimlik numaralarını içerir: `repo:DEFNECEYLAN@152885063/CV-ANAL-Z@1450101938:environment:production`. Güven kuralı bu tam değerle eşleşir. Kimlik bağlantısı sorunu yaşanırsa Actions ekranındaki **Check Deployment Identity** elle çalıştırılabilir; bu iş siteyi yayımlamaz. Hata çıktısında yalnızca açık iş yükü kimlikleri gösterilir, token'lar maskelenir.
 
 Otomatik yayın GitHub Actions tarafından yönetilir. Testlerden bağımsız ikinci bir Vercel Git otomatik yayınını etkinleştirmeyin; bu, test kapısını atlayabilir. Vercel projesinin Git bölümünde doğrudan bağlantı bulunmaması bu düzenin çalışmasını engellemez.
 
