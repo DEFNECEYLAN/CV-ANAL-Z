@@ -34,6 +34,13 @@ const response=await fetch("https://api.vercel.com/login/oauth/token",{
     subject_token:github.value,
   }),
 });
+if(!response.ok){
+  // Report only public workload identifiers, never the JWT or its signature.
+  const claims=JSON.parse(Buffer.from(github.value.split(".")[1],"base64url").toString());
+  console.log("OIDC workload:",JSON.stringify(Object.fromEntries(
+    ["iss","aud","repository","ref","workflow_ref","sub"].map(key=>[key,claims[key]]),
+  )));
+}
 const exchanged=await jsonResponse(response,"Vercel OIDC exchange");
 if(typeof exchanged.access_token!=="string"||/[\r\n]/.test(exchanged.access_token))throw Error("Vercel did not return a valid access token.");
 console.log(`::add-mask::${exchanged.access_token}`);
