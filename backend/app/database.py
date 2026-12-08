@@ -1,24 +1,36 @@
 import os
+import tempfile
 from pathlib import Path
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from sqlalchemy.engine import make_url
+from .runtime import ON_VERCEL,DEPLOYED
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = BASE_DIR / "data"
-UPLOAD_DIR = BASE_DIR / "uploads"
+DATA_DIR = Path(tempfile.gettempdir()) / "cvdojo" if ON_VERCEL else BASE_DIR / "data"
+UPLOAD_DIR = DATA_DIR / "uploads" if ON_VERCEL else BASE_DIR / "uploads"
 SAMPLE_DIR = BASE_DIR / "samples"
 
-for folder in (DATA_DIR, UPLOAD_DIR, SAMPLE_DIR):
+for folder in (DATA_DIR, UPLOAD_DIR):
     folder.mkdir(parents=True, exist_ok=True)
 
-# Bitirme 1 geliştirme ortamı SQLite kullanır; kurulum gerektirmez.
-# Şartnamedeki üretim hedefi PostgreSQL + pgvector'tür:
-# DATABASE_URL=postgresql+psycopg://kullanici:sifre@localhost:5432/irmap
-DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{(DATA_DIR / 'irmap.db').as_posix()}")
+def database_url(value,require_persistent=False):
+    if not value:
+        if require_persistent:raise RuntimeError("Vercel için kalıcı PostgreSQL DATABASE_URL tanımlanmalı.")
+        return f"sqlite:///{(DATA_DIR / 'irmap.db').as_posix()}"
+    try:
+        parsed=make_url(value)
+        if parsed.drivername in {"postgres","postgresql"}:parsed=parsed.set(drivername="postgresql+psycopg")
+        if require_persistent and parsed.drivername!="postgresql+psycopg":raise ValueError()
+        return parsed.render_as_string(hide_password=False)
+    except Exception:raise RuntimeError("DATABASE_URL geçersiz veya bu dağıtım için desteklenmiyor.") from None
 
-connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
-engine = create_engine(DATABASE_URL, connect_args=connect_args)
+DATABASE_URL = database_url(os.getenv("DATABASE_URL"),DEPLOYED)
+
+connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {"connect_timeout":10,"prepare_threshold":None}
+pool_options={} if DATABASE_URL.startswith("sqlite") else {"pool_size":2,"max_overflow":0,"pool_timeout":10,"pool_recycle":300}
+engine = create_engine(DATABASE_URL, connect_args=connect_args,pool_pre_ping=True,**pool_options)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 
@@ -26,14 +38,15 @@ class Base(DeclarativeBase):
     pass
 
 
-def migrate_assessments() -> None:
+def migrate_assessments(bind=None) -> None:
     from sqlalchemy import inspect, text
 
-    inspector = inspect(engine)
+    target=bind if bind is not None else engine
+    inspector = inspect(target)
     if "assessments" not in inspector.get_table_names():
         return
     columns = {column["name"]: column for column in inspector.get_columns("assessments")}
-    with engine.begin() as connection:
+    with target.begin() as connection:
         if "job_id" not in columns:
             connection.execute(text("ALTER TABLE assessments ADD COLUMN job_id INTEGER"))
         if "candidate_name" not in columns:
@@ -42,10 +55,13 @@ def migrate_assessments() -> None:
             connection.execute(text("ALTER TABLE assessments ADD COLUMN candidate_email VARCHAR(180) DEFAULT ''"))
         if "self_test" not in columns:
             connection.execute(text("ALTER TABLE assessments ADD COLUMN self_test INTEGER DEFAULT 0"))
-    columns = {column["name"]: column for column in inspect(engine).get_columns("assessments")}
+    columns = {column["name"]: column for column in inspect(target).get_columns("assessments")}
     if columns["application_id"].get("nullable", True):
         return
-    with engine.begin() as connection:
+    if target.dialect.name=="postgresql":
+        with target.begin() as connection:connection.execute(text("ALTER TABLE assessments ALTER COLUMN application_id DROP NOT NULL"))
+        return
+    with target.begin() as connection:
         connection.execute(text("PRAGMA foreign_keys=OFF"))
         connection.execute(
             text(

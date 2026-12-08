@@ -13,7 +13,7 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, Req
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, Field, StrictInt, ConfigDict, model_validator, field_validator
 from sqlalchemy.exc import IntegrityError
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, StreamingResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 import os
 from sqlalchemy import or_, and_
@@ -41,21 +41,19 @@ from .explanation import explain_cv
 from .cv_comparison import analyze_document, compare_documents
 from .process_history import record_transition, timeline
 from .candidate_tracking import migrate_candidate_ownership, owns_exam
-from .cv_library import owned_cv, metadata as cv_metadata, store_cv, parse_upload, MIME, MAX_FILES, MAX_BYTES
+from .cv_library import owned_cv, metadata as cv_metadata, store_cv, parse_upload, MIME, MAX_FILES, MAX_BYTES, MAX_FILE_BYTES
 from .job_workflow import migrate_job_workflow, job_state, snapshot, application_basis, get_job, require_open, lock_open_job, edit_job, save_revision, repeated_revision
 from .models import Application, Assessment, ExamAnswer, ExamQuestion, Job, User, RecruiterReview, JobRevision, CandidateCV, ApplicationDraft
 from .security import COOKIE, ORIGINS, PRODUCTION, DUMMY_HASH, hash_password, verify_password, current_user, issue_session, rate_principal
+from .runtime import ON_VERCEL,DEPLOYED
 
 STAGES = ("basvuru", "on_eleme", "sinav", "mulakat", "teklif", "elendi", "geri_cekildi")
 
 @asynccontextmanager
 async def lifespan(app):
-    Base.metadata.create_all(bind=engine)
-    from .feature_migrations import migrate_feature_fields
-    migrate_feature_fields(engine)
-    migrate_candidate_ownership(engine)
-    migrate_job_workflow(engine)
-    migrate_assessments()
+    from .schema import initialize_database,require_schema
+    if DEPLOYED:require_schema(engine)
+    else:initialize_database(engine)
     yield
 
 app = FastAPI(title="CvDoJo", version="1.0.0", lifespan=lifespan,
@@ -73,7 +71,8 @@ app.include_router(notifications_router)
 app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_credentials=True,
                    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Content-Type", "X-CVDoJo-Request"])
 app.add_middleware(RequestBodyLimit)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(","))
+if not ON_VERCEL:
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(","))
 
 # Single-process limits; production reverse proxy must also enforce shared limits.
 _buckets = OrderedDict()
@@ -443,7 +442,7 @@ def candidate_application_summary(item: Application) -> dict:
 @app.get("/candidate/cvs")
 def cv_library(user:dict=Depends(require_candidate),db:Session=Depends(get_db)):
     rows=db.query(CandidateCV).options(defer(CandidateCV.content),defer(CandidateCV.extracted_text),defer(CandidateCV.sections_json)).filter(CandidateCV.candidate_user_id==user["user_id"]).order_by(CandidateCV.id.desc()).all()
-    return {"items":[cv_metadata(doc) for doc in rows],"used_bytes":sum(doc.byte_size for doc in rows),"max_bytes":MAX_BYTES,"max_files":MAX_FILES}
+    return {"items":[cv_metadata(doc) for doc in rows],"used_bytes":sum(doc.byte_size for doc in rows),"max_bytes":MAX_BYTES,"max_files":MAX_FILES,"max_file_bytes":MAX_FILE_BYTES}
 
 
 @app.post("/candidate/cvs",status_code=201)
@@ -470,7 +469,8 @@ def get_library_cv(cv_id:int,user:dict=Depends(require_candidate),db:Session=Dep
 def download_library_cv(cv_id:int,user:dict=Depends(require_candidate),db:Session=Depends(get_db)):
     from urllib.parse import quote
     doc=owned_cv(db,user,cv_id,with_content=True)
-    return Response(content=doc.content,media_type=MIME[Path(doc.filename).suffix],headers={"Content-Disposition":"attachment; filename*=UTF-8''"+quote(doc.filename,safe=""),"Content-Security-Policy":"sandbox","Cache-Control":"no-store"})
+    payload=doc.content
+    return StreamingResponse((payload[offset:offset+65536] for offset in range(0,len(payload),65536)),media_type=MIME[Path(doc.filename).suffix],headers={"Content-Disposition":"attachment; filename*=UTF-8''"+quote(doc.filename,safe=""),"Content-Security-Policy":"sandbox","Cache-Control":"no-store"})
 
 
 @app.patch("/candidate/cvs/{cv_id}")
@@ -692,8 +692,9 @@ async def create_application(
     result = match_cv(text, job.description, json.loads(job.skills_json or "[]"))
     lock_open_job(db,job.id,job_version)
     safe_name = filename
-    stored = UPLOAD_DIR / f"{secrets.token_hex(24)}{Path(safe_name).suffix.lower()}"
-    stored.write_bytes(payload)
+    if not ON_VERCEL:
+        stored = UPLOAD_DIR / f"{secrets.token_hex(24)}{Path(safe_name).suffix.lower()}"
+        stored.write_bytes(payload)
 
     item = Application(
         job_id=job.id,
@@ -702,6 +703,7 @@ async def create_application(
         full_name=name,
         email=email.strip().lower(),
         cv_filename=safe_name,
+        cv_content=payload,
         cover_letter=cover_letter.strip(),
         cv_text=text,
         sections_json=json.dumps(split_sections(text), ensure_ascii=False),

@@ -1,5 +1,5 @@
 import {execFileSync} from "node:child_process";
-import path from "node:path";
+import {backendPython} from "./support/python";
 import {test,expect} from "@playwright/test";
 
 test("candidate owns portfolio sharing, project edits and stale-tab protection",async({page,browser})=>{
@@ -26,7 +26,7 @@ with SessionLocal() as db:
         cookie=SimpleCookie();cookie.load(response.headers['set-cookie']);cookies[key]=cookie['cvdojo_session'].value
     print(json.dumps({'id':aid,'cookies':cookies}))
 `;
- const fixture=JSON.parse(execFileSync(path.resolve("../backend/.venv/Scripts/python.exe"),["-c",script,marker],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"},encoding:"utf8"}).trim());
+ const fixture=JSON.parse(execFileSync(backendPython,["-c",script,marker],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"},encoding:"utf8"}).trim());
  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
  const cookie=(value:string)=>({name:"cvdojo_session",value,url:"http://127.0.0.1:3010",httpOnly:true,sameSite:"Strict" as const});
  await page.context().addCookies([cookie(fixture.cookies.candidate)]);await page.goto("/aday/profil");await expect(page.getByRole("heading",{name:"Profilim ve projelerim",exact:true})).toBeVisible();

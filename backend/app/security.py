@@ -10,8 +10,8 @@ from sqlalchemy.orm import Session
 
 from .database import DATA_DIR, get_db
 from .models import User, AuthSession
+from .runtime import PRODUCTION,DEPLOYED
 
-PRODUCTION = os.getenv("APP_ENV") == "production"
 SECRET = os.getenv("JWT_SECRET", "")
 if len(SECRET) < 48:
     if PRODUCTION:
@@ -25,6 +25,15 @@ passwords = PasswordHash.recommended()
 DUMMY_HASH = passwords.hash(secrets.token_urlsafe(32))
 COOKIE = "cvdojo_session"
 ORIGINS = [s.strip() for s in os.getenv("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",") if s.strip()]
+if DEPLOYED:
+    from urllib.parse import urlparse
+    ORIGINS=[s for s in ORIGINS if s.startswith("https://")]
+    for origin in [os.getenv("PUBLIC_APP_URL",""),"https://"+os.getenv("VERCEL_URL","") if os.getenv("VERCEL_URL") else ""]:
+        parsed=urlparse(origin)
+        if parsed.scheme=="https" and parsed.hostname and not parsed.username and not parsed.password:
+            value=f"https://{parsed.netloc}"
+            if value not in ORIGINS:ORIGINS.append(value)
+    if not ORIGINS:raise RuntimeError("Vercel için HTTPS ALLOWED_ORIGINS veya PUBLIC_APP_URL tanımlanmalı.")
 
 def hash_password(value: str) -> str:
     return passwords.hash(value)

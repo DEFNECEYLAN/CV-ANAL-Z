@@ -56,7 +56,7 @@ export type Application = {
 };
 
 export type CVDocument = {id:number;title:string;filename:string;byte_size:number;created_at:string};
-export type CVLibrary = {items:CVDocument[];used_bytes:number;max_bytes:number;max_files:number};
+export type CVLibrary = {items:CVDocument[];used_bytes:number;max_bytes:number;max_files:number;max_file_bytes?:number};
 export type CVPreview = CVDocument & {extracted_text:string;sections:Record<string,string>};
 export type PrivateCVAnalysis = Pick<Application,"score"|"skill_score"|"semantic_score"|"summary"|"matched_skills"|"missing_skills"|"extra_skills"> & {cv_id:number;cv_title:string;cv_filename:string;job_id:number;job_basis:JobBasis;explanation:AnalysisExplanation};
 

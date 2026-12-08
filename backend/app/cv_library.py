@@ -7,7 +7,9 @@ from sqlalchemy import func
 from sqlalchemy.orm import defer
 from .cv_parser import extract_text, split_sections
 from .models import CandidateCV, User
+from .runtime import ON_VERCEL
 
+MAX_FILE_BYTES=(4 if ON_VERCEL else 5)*1024*1024
 MAX_FILES=20
 MAX_BYTES=50*1024*1024
 MIME={".pdf":"application/pdf",".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",".txt":"text/plain; charset=utf-8"}
@@ -24,8 +26,8 @@ def metadata(doc):
     return {"id":doc.id,"title":doc.title,"filename":doc.filename,"byte_size":doc.byte_size,"created_at":doc.created_at.isoformat()+"Z"}
 
 async def parse_upload(cv):
-    payload=await cv.read(5*1024*1024+1)
-    if len(payload)>5*1024*1024: raise HTTPException(413,"CV dosyası 5 MB sınırını aşıyor")
+    payload=await cv.read(MAX_FILE_BYTES+1)
+    if len(payload)>MAX_FILE_BYTES: raise HTTPException(413,f"CV dosyası {MAX_FILE_BYTES//1024//1024} MB sınırını aşıyor")
     filename=re.split(r"[/\\]",cv.filename or "cv.pdf")[-1]
     filename=re.sub(r"[\x00-\x1f\x7f]","",filename)
     filename=re.sub(r'[:*?"<>|]',"_",filename)

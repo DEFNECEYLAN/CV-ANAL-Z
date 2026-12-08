@@ -49,6 +49,7 @@ class Application(Base):
     candidate_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
     job_snapshot_json: Mapped[str] = mapped_column(Text, default="", server_default="")
     cv_filename: Mapped[str] = mapped_column(String(260))
+    cv_content: Mapped[bytes | None] = mapped_column(LargeBinary,nullable=True,deferred=True)
     cv_text: Mapped[str] = mapped_column(Text)
     cover_letter: Mapped[str] = mapped_column(Text,default="",server_default="")
     sections_json: Mapped[str] = mapped_column(Text, default="{}")

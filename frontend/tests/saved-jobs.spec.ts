@@ -1,5 +1,5 @@
 import {execFileSync} from "node:child_process";
-import path from "node:path";
+import {backendPython} from "./support/python";
 import {test,expect} from "@playwright/test";
 
 test("candidate saves jobs privately, analyzes without applying and tracks closed or applied jobs",async({page,browser})=>{
@@ -23,7 +23,7 @@ with SessionLocal() as db:
         cookie=SimpleCookie();cookie.load(response.headers['set-cookie']);result['cookies'][key]=cookie['cvdojo_session'].value
     print(json.dumps(result))
 `;
- const fixture=JSON.parse(execFileSync(path.resolve("../backend/.venv/Scripts/python.exe"),["-c",script,marker],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"},encoding:"utf8"}).trim());const [first,second]=fixture.jobs;
+ const fixture=JSON.parse(execFileSync(backendPython,["-c",script,marker],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"},encoding:"utf8"}).trim());const [first,second]=fixture.jobs;
  const cookie=(value:string)=>({name:"cvdojo_session",value,url:"http://127.0.0.1:3010",httpOnly:true,sameSite:"Strict" as const});const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));await page.context().addCookies([cookie(fixture.cookies.candidate)]);await page.goto("/aday");const position=(title:string)=>page.getByRole("article",{name:title,exact:true});
  // The PUT succeeds on the server, but its acknowledgement is lost.
  await page.route(`**/api/candidate/saved-jobs/${first.id}`,async route=>{if(route.request().method()==="PUT"){await route.fetch();await route.abort();}else await route.continue();});await position(first.title).getByRole("button",{name:"İlanı kaydet",exact:true}).click();await expect(page.getByRole("alert").filter({hasText:"İşlem şu anda tamamlanamıyor"})).toBeVisible();await page.unroute(`**/api/candidate/saved-jobs/${first.id}`);await position(first.title).getByRole("button",{name:"İlanı kaydet",exact:true}).click();await expect(position(first.title).getByRole("button",{name:"Kaydı kaldır",exact:true})).toHaveAttribute("aria-pressed","true");await position(second.title).getByRole("button",{name:"İlanı kaydet",exact:true}).click();await expect(position(second.title).getByText("Takip listenizde",{exact:true})).toBeVisible();expect((await(await page.request.get("/api/candidate/saved-jobs")).json()).total_count).toBe(2);expect((await(await page.request.get("/api/candidate/applications")).json()).items).toHaveLength(0);

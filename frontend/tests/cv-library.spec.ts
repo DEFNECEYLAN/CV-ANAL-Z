@@ -1,5 +1,5 @@
 import {execFileSync} from "node:child_process";
-import path from "node:path";
+import {backendPython} from "./support/python";
 import {test,expect} from "@playwright/test";
 
 test("candidate manages multiple CVs, analyzes privately and applies explicitly",async({page})=>{
@@ -14,7 +14,7 @@ with SessionLocal() as db:
     job=Job(title=sys.argv[1],department='Mühendislik',level='Junior',location='İstanbul',description='Python ve SQL kullanarak backend servisleri ve iş süreçleri geliştirin.',skills_json='["Python","SQL"]',status='published')
     db.add(job);db.commit();print(job.id)
 `;
- const jobId=execFileSync(path.resolve("../backend/.venv/Scripts/python.exe"),["-c",script,jobTitle],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"},encoding:"utf8"}).trim();
+ const jobId=execFileSync(backendPython,["-c",script,jobTitle],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"},encoding:"utf8"}).trim();
  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));await page.goto("/giris");await page.getByRole("button",{name:"Aday hesabı oluşturun",exact:true}).click();await page.getByLabel("Ad soyad").fill("CV Kütüphane Adayı");await page.getByLabel("E-posta adresi").fill(`cv-library-${marker}@example.com`);await page.getByLabel("Şifre",{exact:true}).fill("CV-Library-Candidate-Password!");await page.getByRole("button",{name:"Aday hesabı oluştur",exact:true}).click();
  await page.getByRole("link",{name:"CV Kütüphanem",exact:true}).click();await expect(page.getByRole("heading",{name:"İlk CV’nizi ekleyin.",exact:true})).toBeVisible();const upload=page.getByRole("form",{name:"CV kütüphanesine yükle"});
  async function add(title:string,filename:string,content:string){await upload.getByLabel("Belge adı",{exact:true}).fill(title);await upload.getByLabel("CV dosyası",{exact:true}).setInputFiles({name:filename,mimeType:"text/plain",buffer:Buffer.from(content)});const response=page.waitForResponse(r=>r.url().endsWith("/api/candidate/cvs")&&r.request().method()==="POST");await upload.getByRole("button",{name:"CV’yi kaydet",exact:true}).click();const result=await(await response).json();await expect(page.getByRole("heading",{name:title,exact:true})).toBeVisible();return result.document;}

@@ -1,4 +1,5 @@
 node_modules/
+.vercel/
 backend/.venv/
 backend/data/
 backend/uploads/
@@ -26,3 +27,4 @@ frontend/playwright-report/
 *.pem
 *.bak
 *.log
+.vercel

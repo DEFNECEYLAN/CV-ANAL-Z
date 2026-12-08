@@ -1,5 +1,5 @@
 import {execFileSync} from "node:child_process";
-import path from "node:path";
+import {backendPython} from "./support/python";
 import {test,expect,type Page} from "@playwright/test";
 test("recruiter schedules, reschedules and cancels an interview visible only to its candidate",async({page,browser})=>{
  test.setTimeout(120000);const marker=String(Date.now());const password="Interview-Workflow-Password!";
@@ -19,7 +19,7 @@ with SessionLocal() as db:
     application=Application(job_id=job.id,candidate_user_id=users[1].id,full_name=users[1].name,email=users[1].email,cv_filename='backend.txt',cv_text='Python ve SQL ile kurum içi servis geliştirme deneyimi.',job_snapshot_json=json.dumps(snapshot(job)),stage='basvuru')
     db.add(application);db.commit();print(application.id)
 `;
- const id=execFileSync(path.resolve("../backend/.venv/Scripts/python.exe"),["-c",script,marker],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"},encoding:"utf8"}).trim();
+ const id=execFileSync(backendPython,["-c",script,marker],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"},encoding:"utf8"}).trim();
  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
  async function login(target:Page,prefix:string){await target.goto("/giris");await target.getByLabel("E-posta adresi").fill(`${prefix}-${marker}@example.com`);await target.getByLabel("Şifre",{exact:true}).fill(password);await target.getByRole("button",{name:"Giriş yap",exact:true}).click();await expect(target).toHaveURL(prefix==="calendar-hr"?/\/ik$/:/\/aday\/ozet$/);}
  await login(page,"calendar-hr");await page.goto(`/ik/aday/${id}`);const panel=page.getByRole("region",{name:"Mülakat takvimi",exact:true});await expect(panel.getByText("Henüz görüşme planlanmadı.")).toBeVisible();await panel.getByRole("button",{name:"Yeni görüşme planla ↗",exact:true}).click();

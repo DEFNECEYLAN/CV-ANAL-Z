@@ -49,6 +49,8 @@ SMTP bağlantısı STARTTLS veya SSL kullanır. Kullanıcı adı tanımlanırsa 
 
 ## Doğrulama
 
+GitHub Actions, `main` gönderimlerinde ve pull request'lerde backend testlerini, PostgreSQL şema kontrolünü, frontend derlemesini ve tarayıcı testlerini çalıştırır. İki kontrol de başarılıysa yalnızca `main` production'a yayımlanır. Yayın kimliği kısa ömürlü OIDC ile alınır; GitHub'a kalıcı Vercel token'ı veya production veritabanı şifresi eklenmez. Ayrıntılar: [CI/CD rehberi](docs/ci-cd.md).
+
 ```powershell
 # backend klasöründe
 .\.venv\Scripts\python.exe -m pytest tests -q
@@ -71,7 +73,9 @@ Tarayıcı testleri ayrı SQLite veritabanı ve 3010/8011 portlarını kullanır
 - Adayın Python/JavaScript kodu uygulama sunucusunda çalıştırılmaz. Yeni sınavlar bu soruları içermez. Önceden oluşturulmuş kod sorulu sınavlar yalıtılmış değerlendirme servisi kurulana kadar teslim edilemez.
 - Otomatik puanlar yetkinlik eşleşmesi ve metin/kavram karşılaştırmasına dayanır. Psikometrik geçerlilik veya kesin işe uygunluk iddiası taşımaz; insan değerlendirmesi gerekir.
 
-Üretimde `backend/.env.example` değişkenlerini ortam veya gizli anahtar yöneticisinden tanımlayın; dosya otomatik yüklenmez. `APP_ENV=production`, en az 48 karakter rastgele `JWT_SECRET`, gerçek `ALLOWED_ORIGINS` ve `ALLOWED_HOSTS` zorunludur. Next.js `API_INTERNAL_URL` değerini derlemeden önce ayarlayın.
+Üretimde `backend/.env.example` değişkenlerini ortam veya gizli anahtar yöneticisinden tanımlayın; dosya otomatik yüklenmez. `APP_ENV=production`, en az 48 karakter rastgele `JWT_SECRET` ve gerçek HTTPS kaynak adresleri zorunludur. Vercel dışında `ALLOWED_HOSTS` tanımlayın. Next.js `/api` geçişi `API_INTERNAL_URL` değerini her istekte sunucuda okur; bu adres derlemeye veya tarayıcıya eklenmez. Vercel üzerinde değeri servis binding'i otomatik sağlar; elle tanımlamayın.
+
+Vercel çoklu servis kurulumu, PostgreSQL hazırlığı ve yayın öncesi adımlar için [dağıtım rehberine](docs/vercel-deployment.md) bakın. Yerel SQLite dosyası Vercel'e yüklenmez ve PostgreSQL'e kendiliğinden taşınmaz.
 
 Canlıya çıkmadan önce HTTPS, paylaşımlı hız sınırlaması, disk/backup şifreleme, zararlı belge taraması, kişisel veri saklama-silme politikası, e-posta doğrulama, parola yenileme ve İK için çok faktörlü doğrulama kurulmalıdır. Bunlar bu yerel uygulamada tamamlanmış değildir. SQLite yerel çalışma içindir; PostgreSQL geçişi ve şema yönetimi ayrıca planlanmalıdır. Güvenlik taramalarının temiz olması sızma testi yerine geçmez.
 

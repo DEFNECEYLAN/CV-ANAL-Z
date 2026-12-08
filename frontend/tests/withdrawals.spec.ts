@@ -1,5 +1,5 @@
 import {execFileSync} from "node:child_process";
-import path from "node:path";
+import {backendPython} from "./support/python";
 import {test,expect} from "@playwright/test";
 
 test("candidate withdraws with a reason; HR sees terminal history and pending activities are cancelled",async({page,browser})=>{
@@ -26,7 +26,7 @@ with SessionLocal() as db:
         cookie=SimpleCookie();cookie.load(response.headers['set-cookie']);result['cookies'][key]=cookie['cvdojo_session'].value
     print(json.dumps(result))
 `;
- const fixture=JSON.parse(execFileSync(path.resolve("../backend/.venv/Scripts/python.exe"),["-c",script,marker],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"},encoding:"utf8"}).trim());const id=fixture.id;
+ const fixture=JSON.parse(execFileSync(backendPython,["-c",script,marker],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"},encoding:"utf8"}).trim());const id=fixture.id;
  const cookie=(value:string)=>({name:"cvdojo_session",value,url:"http://127.0.0.1:3010",httpOnly:true,sameSite:"Strict" as const});const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));await page.context().addCookies([cookie(fixture.cookies.candidate)]);
  const hrContext=await browser.newContext({baseURL:"http://127.0.0.1:3010"});await hrContext.addCookies([cookie(fixture.cookies.hr)]);const hr=await hrContext.newPage();hr.on("pageerror",e=>errors.push(e.message));const headers={"X-CVDoJo-Request":"1"};
  const planned=await hr.request.post(`/api/applications/${id}/interviews`,{headers,data:{request_id:crypto.randomUUID(),title:"Backend teknik görüşmesi",starts_at:new Date(Date.now()+2*86400000).toISOString(),duration_minutes:45,kind:"online",meeting_url:"https://meet.example.com/withdrawal",instructions:"API projenizi hazırlayın."}});expect(planned.status()).toBe(200);

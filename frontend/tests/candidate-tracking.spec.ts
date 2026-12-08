@@ -1,5 +1,5 @@
 import {execFileSync} from "node:child_process";
-import path from "node:path";
+import {backendPython} from "./support/python";
 import {randomUUID} from "node:crypto";
 import {test,expect} from "@playwright/test";
 
@@ -22,7 +22,7 @@ with SessionLocal() as db:
     app=Application(job_id=job.id,candidate_user_id=other.id,full_name=other.name,email=other.email,cv_filename='cv.txt',cv_text='PRIVATE_OTHER_CV_CONTENT',score=61)
     db.add(app);db.commit();print(json.dumps({'job':job.id,'other':app.id}))
 `;
- const fixture=JSON.parse(execFileSync(path.resolve("../backend/.venv/Scripts/python.exe"),["-c",setup,marker],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"},encoding:"utf8"}));
+ const fixture=JSON.parse(execFileSync(backendPython,["-c",setup,marker],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"},encoding:"utf8"}));
  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
  await page.goto("/giris");await page.getByRole("button",{name:"Aday hesabı oluşturun",exact:true}).click();await page.getByLabel("Ad soyad").fill("Başvuru Takip Adayı");await page.getByLabel("E-posta adresi").fill(`tracking-${marker}@example.com`);await page.getByLabel("Şifre",{exact:true}).fill("Tracking-Candidate-Password!");await page.getByRole("button",{name:"Aday hesabı oluştur",exact:true}).click();
  await page.getByRole("link",{name:"Başvurularım",exact:true}).click();await expect(page.getByRole("heading",{name:"Henüz bir başvurunuz yok.",exact:true})).toBeVisible();

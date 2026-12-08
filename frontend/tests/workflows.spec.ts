@@ -1,5 +1,5 @@
 import {execFileSync} from "node:child_process";
-import path from "node:path";
+import {backendPython} from "./support/python";
 import {test, expect} from "@playwright/test";
 
 test("responsive home and protected candidate workflow", async ({page}) => {
@@ -50,7 +50,7 @@ with SessionLocal() as db:
     db.add(Job(status="published",title=sys.argv[1],department='Mühendislik',level='Junior',location='İstanbul',description='FastAPI ve SQL servisleri geliştiren, Docker bilgisine sahip geliştirici arıyoruz.',skills_json=json.dumps(['FastAPI','Python','SQL','Docker'])))
     db.commit()
 `;
-  execFileSync(path.resolve("../backend/.venv/Scripts/python.exe"), ["-c",fixture,title], {env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"}});
+  execFileSync(backendPython, ["-c",fixture,title], {env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"}});
   await page.goto("/giris");
   await page.getByRole("button",{name:"Aday hesabı oluşturun",exact:true}).click();
   await page.getByLabel("Ad soyad").fill("Analiz Adayı");

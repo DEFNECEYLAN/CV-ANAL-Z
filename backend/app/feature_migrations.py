@@ -1,11 +1,11 @@
-from sqlalchemy import inspect,text
+from sqlalchemy import inspect,text,LargeBinary
 
 
 def migrate_feature_fields(engine):
     additions={
         "users":{"email_verified_at":"TIMESTAMP"},
         "jobs":{"preferred_skills_json":"TEXT NOT NULL DEFAULT '[]'","work_mode":"VARCHAR(20) NOT NULL DEFAULT 'unspecified'","employment_type":"VARCHAR(20) NOT NULL DEFAULT 'unspecified'","application_deadline":"DATE"},
-        "applications":{"cover_letter":"TEXT NOT NULL DEFAULT ''"},
+        "applications":{"cover_letter":"TEXT NOT NULL DEFAULT ''","cv_content":str(LargeBinary().compile(dialect=engine.dialect))},
         "recruiter_reviews":{"ratings_json":"TEXT NOT NULL DEFAULT '{}'"},
         "interviews":{"purpose":"VARCHAR(20) NOT NULL DEFAULT 'technical'"},
     }

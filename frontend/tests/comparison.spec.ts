@@ -1,5 +1,5 @@
 import {execFileSync} from "node:child_process";
-import path from "node:path";
+import {backendPython} from "./support/python";
 import {test,expect} from "@playwright/test";
 
 test("recruiter selects 2–3 applicants from one job and compares evidence", async ({page}) => {
@@ -32,7 +32,7 @@ with SessionLocal() as db:
     db.commit()
     print(json.dumps({'job_id':job.id,'other_job_id':other.id,'ids':ids}))
 `;
-  const fixture=JSON.parse(execFileSync(path.resolve("../backend/.venv/Scripts/python.exe"),["-c",script,marker],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"},encoding:"utf8"}));
+  const fixture=JSON.parse(execFileSync(backendPython,["-c",script,marker],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"},encoding:"utf8"}));
   const name=(index:number)=>`Aday ${marker}-${index}`;
   const checkbox=(index:number)=>page.getByRole("checkbox",{name:`Karşılaştırmaya ekle: ${name(index)} · başvuru ${fixture.ids[index-1]}`,exact:true});
   const errors:string[]=[];page.on("pageerror",error=>errors.push(error.message));

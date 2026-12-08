@@ -1,5 +1,5 @@
 import {execFileSync} from "node:child_process";
-import path from "node:path";
+import {backendPython} from "./support/python";
 import {test,expect} from "@playwright/test";
 
 test("recruiter records a reasoned review and preserves attributed history",async({page})=>{
@@ -19,7 +19,7 @@ with SessionLocal() as db:
     item=Application(job_id=job.id,full_name='Görüşme Adayı',email='review-candidate@example.com',cv_filename='cv.txt',cv_text='Python ve SQL ile iş süreçlerini destekleyen servisler geliştirdim.',score=75,skill_score=100,semantic_score=17,stage='basvuru')
     db.add(item);db.commit();print(item.id)
 `;
-  const id=execFileSync(path.resolve("../backend/.venv/Scripts/python.exe"),["-c",script],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"},encoding:"utf8"}).trim();
+  const id=execFileSync(backendPython,["-c",script],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"},encoding:"utf8"}).trim();
   const errors:string[]=[];page.on("pageerror",error=>errors.push(error.message));
   await page.goto("/giris");
   await page.getByLabel("E-posta adresi").fill("reviews-hr@example.com");

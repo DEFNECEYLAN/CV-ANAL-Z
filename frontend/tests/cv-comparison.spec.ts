@@ -1,5 +1,5 @@
 import {execFileSync} from "node:child_process";
-import path from "node:path";
+import {backendPython} from "./support/python";
 import {test,expect} from "@playwright/test";
 
 test("candidate compares two own CVs with evidence without applying",async({page})=>{
@@ -14,7 +14,7 @@ with SessionLocal() as db:
     job=Job(title=sys.argv[1],department='Mühendislik',level='Junior',description='Python ve SQL ile backend servisleri geliştirin.',skills_json='["Python","SQL"]',status='published')
     db.add(job);db.commit();print(job.id)
 `;
- const jobId=execFileSync(path.resolve("../backend/.venv/Scripts/python.exe"),["-c",script,`Belge Kıyaslama ${marker}`],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"},encoding:"utf8"}).trim();
+ const jobId=execFileSync(backendPython,["-c",script,`Belge Kıyaslama ${marker}`],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"},encoding:"utf8"}).trim();
  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
  await page.goto("/giris");await page.getByRole("button",{name:"Aday hesabı oluşturun",exact:true}).click();
  await page.getByLabel("Ad soyad").fill("CV Karşılaştırma Adayı");await page.getByLabel("E-posta adresi").fill(`comparison-${marker}@example.com`);await page.getByLabel("Şifre",{exact:true}).fill("CV-Comparison-Password!");await page.getByRole("button",{name:"Aday hesabı oluştur",exact:true}).click();

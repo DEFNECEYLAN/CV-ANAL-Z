@@ -1,5 +1,5 @@
 import {execFileSync} from "node:child_process";
-import path from "node:path";
+import {backendPython} from "./support/python";
 import {test,expect} from "@playwright/test";
 
 test("draft publication, snapshots, editing and closure preserve prior applications",async({page,browser})=>{
@@ -16,7 +16,7 @@ with SessionLocal() as db:
         db.add(User(name='İlan Yönetimi İK',email='jobs-hr@example.com',role='recruiter',password_hash=hash_password('Jobs-HR-Password!')))
         db.commit()
 `;
- execFileSync(path.resolve("../backend/.venv/Scripts/python.exe"),["-c",script],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"}});
+ execFileSync(backendPython,["-c",script],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"}});
  const title=`Kurumsal Backend ${Date.now()}`;
  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
  await page.goto("/giris");await page.getByLabel("E-posta adresi").fill("jobs-hr@example.com");await page.getByLabel("Şifre",{exact:true}).fill("Jobs-HR-Password!");await page.getByRole("button",{name:"Giriş yap",exact:true}).click();

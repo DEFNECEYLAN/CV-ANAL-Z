@@ -1,0 +1,57 @@
+import pytest
+from sqlalchemy import create_engine, inspect, select
+from sqlalchemy.dialects import postgresql
+from sqlalchemy.schema import CreateTable
+from app.database import Base, database_url, get_db
+from app.schema import initialize_database, require_schema
+from app.main import app
+from app.models import Application
+from test_security import clients, job, CV_CONTENT
+from test_business_features import upload, draft_body
+from uuid import uuid4
+
+
+def test_cloud_database_is_required_and_provider_urls_use_psycopg():
+    for scheme in ("postgres", "postgresql", "postgresql+psycopg"):
+        assert database_url(f"{scheme}://user:secret@db.example/cv?sslmode=require", True) == "postgresql+psycopg://user:secret@db.example/cv?sslmode=require"
+    for invalid in (None, "sqlite:///secret.db", "not-a-url", "mysql://user:secret@db.example/cv"):
+        with pytest.raises(RuntimeError) as result:
+            database_url(invalid, True)
+        assert "secret" not in str(result.value)
+
+
+def test_explicit_schema_setup_is_idempotent_and_keeps_database_empty(tmp_path):
+    engine=create_engine(f"sqlite:///{tmp_path / 'setup.db'}")
+    with pytest.raises(RuntimeError):require_schema(engine)
+    initialize_database(engine)
+    initialize_database(engine)
+    require_schema(engine)
+    assert "cv_content" in {c["name"] for c in inspect(engine).get_columns("applications")}
+    with engine.connect() as connection:
+        for table in Base.metadata.sorted_tables:
+            assert connection.execute(select(table)).first() is None
+    assert "BYTEA" in str(CreateTable(Application.__table__).compile(dialect=postgresql.dialect()))
+    engine.dispose()
+
+
+def test_application_original_survives_source_cv_deletion_without_json_exposure(clients):
+    hr, candidate, _=clients
+    jid=job(hr)
+    direct=candidate.post("/applications", data={"job_id":jid,"job_version":2,"full_name":"Alice","email":"alice@example.com"}, files={"cv":("cv.txt",CV_CONTENT.encode(),"text/plain")})
+    assert direct.status_code==200,direct.text
+    cv_id=upload(candidate)
+    saved=candidate.put(f"/candidate/jobs/{jid}/draft",json=draft_body(cv_id)).json()
+    sent=candidate.post(f"/candidate/drafts/{saved['id']}/submit",json={"request_id":str(uuid4()),"expected_version":1,"job_version":2})
+    assert sent.status_code==200,sent.text
+    download=candidate.get(f"/candidate/cvs/{cv_id}/download")
+    assert download.content==CV_CONTENT.encode()
+    assert download.headers["cache-control"]=="no-store"
+    assert candidate.delete(f"/candidate/cvs/{cv_id}").status_code==200
+    gen=app.dependency_overrides[get_db]();db=next(gen)
+    try:
+        for response in (direct,sent):
+            row=db.get(Application,response.json()["id"])
+            assert "cv_content" in inspect(row).unloaded
+            assert row.cv_content==CV_CONTENT.encode()
+            assert "cv_content" not in response.json()
+    finally:gen.close()

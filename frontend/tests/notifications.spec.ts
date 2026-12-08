@@ -1,5 +1,5 @@
 import {execFileSync} from "node:child_process";
-import path from "node:path";
+import {backendPython} from "./support/python";
 import {test,expect} from "@playwright/test";
 
 test("notification center isolates recipients, preserves new arrivals and keeps message receipts separate",async({page,browser})=>{
@@ -26,7 +26,7 @@ with SessionLocal() as db:
         cookie=SimpleCookie();cookie.load(response.headers['set-cookie']);result['cookies'][key]=cookie['cvdojo_session'].value
     print(json.dumps(result))
 `;
- const fixture=JSON.parse(execFileSync(path.resolve("../backend/.venv/Scripts/python.exe"),["-c",script,marker],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"},encoding:"utf8"}).trim());const [id,otherId]=fixture.ids;
+ const fixture=JSON.parse(execFileSync(backendPython,["-c",script,marker],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"},encoding:"utf8"}).trim());const [id,otherId]=fixture.ids;
  const cookie=(value:string)=>({name:"cvdojo_session",value,url:"http://127.0.0.1:3010",httpOnly:true,sameSite:"Strict" as const});const headers={"X-CVDoJo-Request":"1"};const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));await page.context().addCookies([cookie(fixture.cookies.candidate)]);
  const hrContext=await browser.newContext({baseURL:"http://127.0.0.1:3010"});await hrContext.addCookies([cookie(fixture.cookies.hr)]);const hr=await hrContext.newPage();hr.on("pageerror",e=>errors.push(e.message));
  async function message(text:string){const response=await hr.request.post(`/api/applications/${id}/messages`,{headers,data:{request_id:crypto.randomUUID(),body:text}});expect(response.status()).toBe(200);return response.json();}

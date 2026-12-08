@@ -41,6 +41,7 @@ function CandidateWorkspace() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [cvSource,setCVSource]=useState("upload");
+  const [maxFileBytes,setMaxFileBytes]=useState(5*1024*1024);
   const [documents,setDocuments]=useState<CVDocument[]>([]);
   const [libraryCV,setLibraryCV]=useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -51,7 +52,7 @@ function CandidateWorkspace() {
 
   useEffect(() => {
     api.me().then(s => {if(!requestedDraft)setName(s.name); setEmail(s.email);}).catch(() => router.replace("/giris"));
-    api.myCVs().then(library=>setDocuments(library.items)).catch((e:Error)=>setError(e.message));
+    api.myCVs().then(library=>{setDocuments(library.items);setMaxFileBytes(library.max_file_bytes??5*1024*1024);}).catch((e:Error)=>setError(e.message));
     let active=true;
     api.jobs().then(rows=>{if(!active)return;setJobs(rows);setJobsError("");if(requestedJob){const selectedJob=rows.find(item=>String(item.id)===requestedJob);setSelected(selectedJob||null);if(!selectedJob)setError("Seçtiğiniz ilan şu anda yayında değil. Diğer açık pozisyonları inceleyebilirsiniz.");}}).catch((err:Error)=>{if(active)setJobsError(err.message);}).finally(()=>{if(active)setJobsLoading(false);});
     return()=>{active=false;};
@@ -73,6 +74,7 @@ function CandidateWorkspace() {
   },[requestedDraft]);
   async function persistDraft(){
     if(!selected)throw Error("Önce pozisyon seçin.");
+    if(cvSource==="upload"&&file&&file.size>maxFileBytes)throw Error(`CV dosyası ${maxFileBytes/1024/1024} MB sınırını aşıyor.`);
     let cvId=cvSource==="library"&&libraryCV?Number(libraryCV):null;
     if(cvSource==="upload"&&file){const upload=new FormData();upload.set("title",file.name.slice(0,120).padEnd(3," "));upload.set("cv",file);const result=await api.uploadCV(upload);cvId=result.document.id;setDocuments(old=>[result.document,...old.filter(doc=>doc.id!==result.document.id)]);setCVSource("library");setLibraryCV(String(cvId));setFile(null);}
     const body={expected_version:draft?.version??0,job_version:selected.version,cv_id:cvId,full_name:name,cover_letter:coverLetter};const key=JSON.stringify(body);if(draftRequest.current.key!==key)draftRequest.current={key,id:crypto.randomUUID()};
@@ -99,6 +101,7 @@ function CandidateWorkspace() {
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy||draftLoading||!selected || (cvSource==="upload"?!file:!libraryCV)) return;
+    if(cvSource==="upload"&&file&&file.size>maxFileBytes){setError(`CV dosyası ${maxFileBytes/1024/1024} MB sınırını aşıyor.`);return;}
     setBusy("apply");
     setError("");
     const form = new FormData();
@@ -218,7 +221,7 @@ function CandidateWorkspace() {
                 required
               />
               </>}
-              <label htmlFor="application-letter" className="mt-4 block text-sm">Ön yazı (isteğe bağlı)</label><textarea id="application-letter" value={coverLetter} onChange={e=>setCoverLetter(e.target.value)} rows={5} maxLength={6000} className="mt-2 w-full border border-line bg-paper p-3 text-sm"/><p className="business-help">Bu pozisyona ilginizi ve katkınızı anlatın. Taslak kaydettiğinizde CV dosyanız kütüphanenizde saklanır; başvuru için ayrıca gönderim yapmanız gerekir.</p><div className="business-draft-actions"><button type="button" disabled={busy!==""||draftLoading} onClick={()=>void saveDraft()}>{busy==="draft"?"Kaydediliyor…":"Başvuruyu taslak olarak kaydet"}</button><Link href="/aday/taslaklar">Taslaklarımı aç ↗</Link></div>{draftLoading&&<p role="status">Taslak yükleniyor…</p>}{draftNotice&&<p role="status" className="business-notice">{draftNotice}</p>}
+              {cvSource==="upload"&&<p className="business-help">En fazla {maxFileBytes/1024/1024} MB büyüklüğünde PDF, DOCX veya TXT yükleyin.</p>}<label htmlFor="application-letter" className="mt-4 block text-sm">Ön yazı (isteğe bağlı)</label><textarea id="application-letter" value={coverLetter} onChange={e=>setCoverLetter(e.target.value)} rows={5} maxLength={6000} className="mt-2 w-full border border-line bg-paper p-3 text-sm"/><p className="business-help">Bu pozisyona ilginizi ve katkınızı anlatın. Taslak kaydettiğinizde CV dosyanız kütüphanenizde saklanır; başvuru için ayrıca gönderim yapmanız gerekir.</p><div className="business-draft-actions"><button type="button" disabled={busy!==""||draftLoading} onClick={()=>void saveDraft()}>{busy==="draft"?"Kaydediliyor…":"Başvuruyu taslak olarak kaydet"}</button><Link href="/aday/taslaklar">Taslaklarımı aç ↗</Link></div>{draftLoading&&<p role="status">Taslak yükleniyor…</p>}{draftNotice&&<p role="status" className="business-notice">{draftNotice}</p>}
               {error && <p role="alert" className="mt-4 text-sm text-coral">{error}</p>}
               <button
                 type="submit"

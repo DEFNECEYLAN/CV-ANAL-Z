@@ -40,7 +40,8 @@ def migrate_job_workflow(engine):
         if "version" not in cols:
             connection.execute(text("ALTER TABLE jobs ADD COLUMN version INTEGER NOT NULL DEFAULT 1"))
         if "updated_at" not in cols:
-            connection.execute(text("ALTER TABLE jobs ADD COLUMN updated_at DATETIME"))
+            timestamp_type="TIMESTAMP" if engine.dialect.name=="postgresql" else "DATETIME"
+            connection.execute(text(f"ALTER TABLE jobs ADD COLUMN updated_at {timestamp_type}"))
             connection.execute(text("UPDATE jobs SET updated_at=created_at"))
         if "job_snapshot_json" not in app_cols:
             connection.execute(text("ALTER TABLE applications ADD COLUMN job_snapshot_json TEXT NOT NULL DEFAULT ''"))
