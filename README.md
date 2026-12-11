@@ -22,6 +22,8 @@ npm run dev
 
 Uygulama: http://localhost:3000. API adresi tarayıcıya açılmaz; `/api` üzerinden aynı kaynaktan yönlendirilir.
 
+Bu bilgisayarda yerel ve canlı site ortak PostgreSQL kullanacak şekilde yapılandırılmıştır. Yerel bağlantı bilgisi Git ve OneDrive dışında `%LOCALAPPDATA%/CvDoJo/database.json` içinde tutulur. Açık `DATABASE_URL` ortam değişkeni bu ayardan önceliklidir; testler kendi veritabanlarını kullanır. Vercel bu yerel dosyayı okumaz. Yerel site üzerinden yapılan gerçek işlemler de canlı kayıtlara işlenir. Bu ayar veya ortam değişkeni bulunmayan yeni kurulumlarda SQLite kullanılır.
+
 ## Hesap yönetimi
 
 Adaylar giriş ekranından hesap oluşturabilir. İK hesabı sunucuda, şifreyi ekrana yazdırmadan oluşturulur:

@@ -52,7 +52,7 @@ STAGES = ("basvuru", "on_eleme", "sinav", "mulakat", "teklif", "elendi", "geri_c
 @asynccontextmanager
 async def lifespan(app):
     from .schema import initialize_database,require_schema
-    if DEPLOYED:require_schema(engine)
+    if DEPLOYED or engine.dialect.name=="postgresql":require_schema(engine)
     else:initialize_database(engine)
     yield
 

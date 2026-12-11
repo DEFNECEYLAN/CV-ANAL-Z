@@ -1,4 +1,5 @@
 import os
+import json
 import tempfile
 from pathlib import Path
 
@@ -26,7 +27,20 @@ def database_url(value,require_persistent=False):
         return parsed.render_as_string(hide_password=False)
     except Exception:raise RuntimeError("DATABASE_URL geçersiz veya bu dağıtım için desteklenmiyor.") from None
 
-DATABASE_URL = database_url(os.getenv("DATABASE_URL"),DEPLOYED)
+def configured_database_url():
+    value=os.getenv("DATABASE_URL")
+    if value is not None or ON_VERCEL:
+        return database_url(value,DEPLOYED)
+    config=Path(os.getenv("LOCALAPPDATA",str(Path.home()/".local/share")))/"CvDoJo/database.json"
+    if config.exists():
+        try:
+            value=json.loads(config.read_text(encoding="utf-8"))["DATABASE_URL"]
+            if not isinstance(value,str) or not value:raise ValueError()
+        except Exception:raise RuntimeError("Yerel veritabanı bağlantı ayarı okunamadı.") from None
+        return database_url(value,require_persistent=True)
+    return database_url(None)
+
+DATABASE_URL = configured_database_url()
 
 connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {"connect_timeout":10,"prepare_threshold":None}
 pool_options={} if DATABASE_URL.startswith("sqlite") else {"pool_size":2,"max_overflow":0,"pool_timeout":10,"pool_recycle":300}

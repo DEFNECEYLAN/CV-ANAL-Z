@@ -2,13 +2,37 @@ import pytest
 from sqlalchemy import create_engine, inspect, select
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.schema import CreateTable
-from app.database import Base, database_url, get_db
+from app.database import Base, database_url, get_db, configured_database_url
 from app.schema import initialize_database, require_schema
 from app.main import app
 from app.models import Application
 from test_security import clients, job, CV_CONTENT
 from test_business_features import upload, draft_body
 from uuid import uuid4
+
+
+def test_local_shared_database_setting_does_not_override_ci_or_vercel(tmp_path,monkeypatch):
+    from app import database
+    import json
+    monkeypatch.setenv("LOCALAPPDATA",str(tmp_path))
+    monkeypatch.setattr(database,"ON_VERCEL",False)
+    monkeypatch.setattr(database,"DEPLOYED",False)
+    monkeypatch.delenv("DATABASE_URL",raising=False)
+    config=tmp_path/"CvDoJo/database.json"
+    config.parent.mkdir()
+    config.write_text(json.dumps({"DATABASE_URL":"postgresql://user:secret@db.example/cv?sslmode=require"}))
+    assert configured_database_url().startswith("postgresql+psycopg://")
+    monkeypatch.setenv("DATABASE_URL","sqlite://")
+    assert configured_database_url()=="sqlite://"
+    monkeypatch.delenv("DATABASE_URL")
+    monkeypatch.setattr(database,"ON_VERCEL",True)
+    monkeypatch.setattr(database,"DEPLOYED",True)
+    with pytest.raises(RuntimeError):configured_database_url()
+    monkeypatch.setattr(database,"ON_VERCEL",False)
+    monkeypatch.setattr(database,"DEPLOYED",False)
+    config.write_text('broken secret connection')
+    with pytest.raises(RuntimeError) as result:configured_database_url()
+    assert 'secret' not in str(result.value)
 
 
 def test_cloud_database_is_required_and_provider_urls_use_psycopg():
