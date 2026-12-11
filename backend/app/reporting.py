@@ -62,5 +62,5 @@ def reports(start:date|None=None,end:date|None=None,job_id:int|None=Query(defaul
     jobs=[]
     for jid,items in by_job.items():
         job=db.get(Job,jid);counts=Counter(row.stage for row in items)
-        jobs.append({"job_id":jid,"title":job.title if job else application_basis(items[0])["title"],"applications":len(items),"average_cv_score":round(statistics.mean(row.score for row in items),1),"offers":counts["teklif"],"rejected":counts["elendi"],"withdrawn":counts["geri_cekildi"]})
+        jobs.append({"job_id":jid,"title":job.title if job else application_basis(items[0])["title"],"applications":len(items),"active":sum(counts[s] for s in ("basvuru","on_eleme","sinav","mulakat")),"interviews":counts["mulakat"],"average_cv_score":round(statistics.mean(row.score for row in items),1),"offers":counts["teklif"],"rejected":counts["elendi"],"withdrawn":counts["geri_cekildi"]})
     return {"generated_at":now.isoformat()+"Z","total_applications":len(rows),"stages":stages,"jobs":sorted(jobs,key=lambda item:(-item["applications"],item["job_id"])),"outcomes":{"offers":by_stage["teklif"],"rejected":by_stage["elendi"],"withdrawn":by_stage["geri_cekildi"]},"start":start.isoformat() if start else None,"end":end.isoformat() if end else None}

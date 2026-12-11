@@ -24,6 +24,29 @@ async function fixture(page:Page,{empty=false,statsError=false,applicationsError
 }
 const checkbox=(page:Page,id:number)=>page.getByRole("checkbox",{name:new RegExp(`başvuru ${id}$`)});
 
+test("report links retain stage, job and Türkiye date boundaries and can be cleared",async({page})=>{
+  await fixture(page);
+  const rows=[
+    {...initialRows[0],created_at:"2026-11-16T21:00:00Z"},
+    {...initialRows[1],created_at:"2026-11-17T20:59:59Z"},
+    {...initialRows[2],stage:"basvuru",created_at:"2026-11-17T21:00:00Z"},
+    {...initialRows[3],stage:"basvuru",created_at:"2026-11-17T10:00:00Z"},
+  ];
+  await page.route("**/api/applications",route=>route.fulfill({json:rows}));
+  await page.goto("/ik?job_id=10&stage=basvuru&start=2026-11-17&end=2026-11-17");
+  await expect(page.getByLabel("Pozisyon filtresi",{exact:true})).toHaveValue("10");
+  await expect(page.getByLabel("Aşama filtresi",{exact:true})).toHaveValue("basvuru");
+  await expect(checkbox(page,1)).toBeVisible();await expect(checkbox(page,2)).toBeVisible();
+  await expect(checkbox(page,3)).toHaveCount(0);await expect(checkbox(page,4)).toHaveCount(0);
+  await page.getByRole("button",{name:"Rapor filtrelerini temizle",exact:true}).click();
+  await expect(page).toHaveURL(/\/ik$/);
+  await expect(checkbox(page,3)).toBeVisible();await expect(checkbox(page,4)).toBeVisible();
+  await page.goto("/ik?job_id=10&stage=basvuru&start=2026-11-17&end=2026-11-17");
+  await expect(checkbox(page,3)).toHaveCount(0);
+  await page.getByRole("link",{name:"Pano",exact:true}).click();
+  await expect(checkbox(page,3)).toBeVisible();await expect(checkbox(page,4)).toBeVisible();
+});
+
 test("recruiter filters and sorts table while global metrics retain their scope",async({page})=>{
   await fixture(page);await page.goto("/ik");await expect(checkbox(page,1)).toBeVisible();
   await page.getByRole("button",{name:"Liste görünümü",exact:true}).click();const table=page.getByRole("table");await expect(table.locator("tbody tr")).toHaveCount(6);

@@ -130,3 +130,9 @@ def test_reports_role_filters_and_measured_waits(clients):
     assert hr.patch(f"/applications/{aid}/stage",json={"request_id":str(uuid4()),"expected_stage":"basvuru","stage":"mulakat","reason":"Görüşme için teknik deneyim ayrıntılı incelenecek."}).status_code==200
     report=hr.get("/recruiter/reports").json();assert report["stages"][0]["completed_transitions"]==1
     assert next(stage for stage in report["stages"] if stage["stage"]=="mulakat")["measured_wait_count"]==1
+    assert report["jobs"][0]["active"]==1
+    assert report["jobs"][0]["interviews"]==1
+    assert hr.patch(f"/applications/{aid}/stage",json={"request_id":str(uuid4()),"expected_stage":"mulakat","stage":"teklif","reason":"Değerlendirmeler tamamlandı, aday için teklif hazırlandı."}).status_code==200
+    result=hr.get("/recruiter/reports").json()
+    assert result["jobs"][0]["active"]==0 and result["jobs"][0]["interviews"]==0
+    assert result["jobs"][0]["offers"]==1

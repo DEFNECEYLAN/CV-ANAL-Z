@@ -41,7 +41,7 @@ cd backend
 - Adaylar CV seçimini ve ön yazısını kendi hesaplarında taslak olarak saklayıp daha sonra gönderebilir. Taslak bir başvuru değildir; gönderim sırasında güncel ilan koşulları yeniden kontrol edilir.
 - İK değerlendirmelerinde teknik yetkinlik, iletişim ve problem çözme için 1–5 puan ve somut gözlem kaydedilebilir. Bu kayıtlar başvuru aşamasını veya CV puanını kendiliğinden değiştirmez.
 - Görüşmeler `.ics` dosyasıyla takvime aktarılır. Tarih değiştiğinde veya görüşme iptal edildiğinde güncel dosya tekrar indirilip takvim uygulamasına aktarılmalıdır; sürekli takvim eşitlemesi yapılmaz.
-- İK raporları tarih ve pozisyonla filtrelenebilir; CSV dışa aktarımı desteklenir. Tarihler Türkiye saatine göre başvuru tarihini filtreler. Geçmişte kaydı tutulmamış süreler ölçülmüş gibi gösterilmez; teklif sayısı işe başlayan kişi sayısı değildir.
+- İK raporları tarih ve pozisyonla filtrelenebilir; süreç özeti, aşama dağılımı, bekleyen işler ve pozisyon karşılaştırması gösterilir. Rapor bağlantıları seçilen tarih, aşama ve pozisyonu başvuru listesine taşır. Excel uygulamalarında açılabilen CSV çıktısı ve tarayıcının yazdırma penceresinden PDF kaydetmeye uygun görünüm bulunur. Tarihler Türkiye saatine göre başvuru tarihini filtreler. Geçmişte kaydı tutulmamış süreler ölçülmüş gibi gösterilmez; teklif sayısı işe başlayan kişi sayısı değildir.
 
 ## E-posta ve hesap ayarları
 

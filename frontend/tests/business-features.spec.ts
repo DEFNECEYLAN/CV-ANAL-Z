@@ -25,8 +25,27 @@ test("account settings enforce matching passwords and show unavailable email ser
 });
 
 test("reports apply cohort filters, distinguish unknown durations and export safe CSV",async({page})=>{
-  await auth(page,"recruiter");const requests:string[]=[];await page.route("**/api/recruiter/jobs",route=>route.fulfill({json:[{id:10,title:"Backend"}]}));await page.route("**/api/recruiter/reports?**",route=>{requests.push(route.request().url());return route.fulfill({json:{generated_at:"2026-12-01T10:00:00Z",total_applications:2,start:null,end:null,outcomes:{offers:1,rejected:0,withdrawn:0},stages:[{stage:"basvuru",count:1,average_current_wait_days:2,measured_wait_count:1,average_completed_days:null,completed_transitions:0}],jobs:[{job_id:10,title:"=SUM(1+1)",applications:2,average_cv_score:85,offers:1,rejected:0,withdrawn:0}]}});});
-  await page.goto("/ik/raporlar");await expect(page.getByText("Ölçüm yok",{exact:true})).toBeVisible();await page.getByLabel("Başvuru başlangıç tarihi",{exact:true}).fill("2026-11-01");await page.getByLabel("Başvuru bitiş tarihi",{exact:true}).fill("2026-12-01");await page.getByLabel("Pozisyon",{exact:true}).selectOption("10");await page.getByRole("button",{name:"Raporu getir",exact:true}).click();await expect(page.getByRole("button",{name:"CSV indir",exact:true})).toBeVisible();await expect.poll(()=>requests.some(url=>url.includes("start=2026-11-01")&&url.includes("end=2026-12-01")&&url.includes("job_id=10"))).toBe(true);
-  const downloadEvent=page.waitForEvent("download");await page.getByRole("button",{name:"CSV indir",exact:true}).click();const download=await downloadEvent;const path=await download.path();expect(path).not.toBeNull();const contents=await readFile(path!,"utf8");expect(contents).toContain("'=SUM(1+1)");
+  await auth(page,"recruiter");const requests:string[]=[];await page.route("**/api/recruiter/jobs",route=>route.fulfill({json:[{id:10,title:"Backend"}]}));await page.route("**/api/recruiter/reports?**",route=>{requests.push(route.request().url());return route.fulfill({json:{generated_at:"2026-12-01T10:00:00Z",total_applications:2,start:new URL(route.request().url()).searchParams.get("start"),end:new URL(route.request().url()).searchParams.get("end"),outcomes:{offers:1,rejected:0,withdrawn:0},stages:[{stage:"basvuru",count:1,average_current_wait_days:2,measured_wait_count:1,average_completed_days:null,completed_transitions:0}],jobs:[{job_id:10,title:"=SUM(1+1)",applications:2,active:1,interviews:0,average_cv_score:85,offers:1,rejected:0,withdrawn:0}]}});});
+  await page.goto("/ik/raporlar");await expect(page.getByRole("heading",{name:"Nerede bekleme var?",exact:true})).toBeVisible();await page.getByLabel("Başvuru başlangıç tarihi",{exact:true}).fill("2026-11-01");await page.getByLabel("Başvuru bitiş tarihi",{exact:true}).fill("2026-12-01");await page.getByLabel("Pozisyon",{exact:true}).selectOption("10");await page.getByRole("button",{name:"Raporu getir",exact:true}).click();await expect(page.getByRole("button",{name:"CSV indir",exact:true})).toBeVisible();await expect.poll(()=>requests.some(url=>url.includes("start=2026-11-01")&&url.includes("end=2026-12-01")&&url.includes("job_id=10"))).toBe(true);
+  const downloadEvent=page.waitForEvent("download");await page.getByRole("button",{name:"CSV indir",exact:true}).click();const download=await downloadEvent;const path=await download.path();expect(path).not.toBeNull();const contents=await readFile(path!,"utf8");expect(contents).toContain("'=SUM(1+1)");expect(contents).toContain("Başvuru dönemi");expect(contents).toContain("Ölçüm yok");expect(contents).toContain("2026-11-01");await expect(page.getByRole("link",{name:"Başvuru aşamasındaki başvuruları incele",exact:true})).toHaveAttribute("href",/stage=basvuru.*job_id=10.*start=2026-11-01.*end=2026-12-01/);await page.emulateMedia({media:"print"});await expect(page.getByRole("button",{name:"CSV indir",exact:true})).not.toBeVisible();await expect(page.getByRole("heading",{name:"İşe alımın genel görünümü",exact:true})).toBeVisible();await page.screenshot({path:"../work/reports-print.png",fullPage:true});await page.emulateMedia({media:"screen"});
   await page.setViewportSize({width:1440,height:1000});await page.screenshot({path:"../work/reports-desktop.png",fullPage:true});for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);if(width===390)await page.screenshot({path:"../work/reports-mobile.png",fullPage:true});}
+});
+
+test("report errors disable stale exports and empty selections do not invent results",async({page})=>{
+  await auth(page,"recruiter");
+  let failed=false;
+  await page.route("**/api/recruiter/jobs",route=>route.fulfill({json:[]}));
+  await page.route("**/api/recruiter/reports?**",route=>route.fulfill(failed?{status:503,json:{detail:"Rapor servisine ulaşılamıyor."}}:{json:{generated_at:"2026-12-01T10:00:00Z",total_applications:0,start:null,end:null,outcomes:{offers:0,rejected:0,withdrawn:0},stages:[],jobs:[]}}));
+  await page.goto("/ik/raporlar");
+  await expect(page.getByRole("heading",{name:"Bu seçimde başvuru bulunmuyor.",exact:true})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Nerede bekleme var?",exact:true})).toHaveCount(0);
+  failed=true;
+  await page.getByRole("button",{name:"Raporu getir",exact:true}).click();
+  await expect(page.locator(".recruiter-report").getByRole("alert")).toContainText("Rapor servisine ulaşılamıyor.");
+  await expect(page.getByRole("button",{name:"CSV indir",exact:true})).toBeDisabled();
+  await expect(page.getByRole("button",{name:/PDF \/ Yazdır/})).toBeDisabled();
+  await expect(page.getByRole("heading",{name:"Bu seçimde başvuru bulunmuyor.",exact:true})).toHaveCount(0);
+  failed=false;
+  await page.getByRole("button",{name:"Yeniden dene",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Bu seçimde başvuru bulunmuyor.",exact:true})).toBeVisible();
 });

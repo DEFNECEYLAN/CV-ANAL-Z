@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import {useSearchParams} from "next/navigation";
 import {useEffect,useState} from "react";
 import {StageChangeDialog} from "@/components/StageChangeDialog";
 import {PositionIcon} from "@/components/PositionIcon";
@@ -17,12 +18,25 @@ function StageSelect({row,onChange}:{row:Application;onChange:(id:number,stage:s
 }
 
 export default function RecruiterWorkspace(){
+  const searchParams=useSearchParams();
   const [moveTarget,setMoveTarget]=useState<{candidate:Application;stage:string}|null>(null);
   const [stats,setStats]=useState<Stats|null>(null);
   const [rows,setRows]=useState<Application[]>([]);
   const [selectedIds,setSelectedIds]=useState<number[]>([]);
   const [jobFilter,setJobFilter]=useState("");
   const [stageFilter,setStageFilter]=useState("");
+  const [cohort,setCohort]=useState({start:"",end:""});
+  useEffect(()=>{
+    function readFilters(){
+      const params=new URLSearchParams(searchParams.toString());
+      const job=params.get("job_id")||"";const stage=params.get("stage")||"";
+      setJobFilter(/^[1-9]\d{0,9}$/.test(job)&&Number(job)<=2147483647?job:"");
+      setStageFilter(STAGES.some(item=>item.id===stage)?stage:"");
+      const date=(key:string)=>{const value=params.get(key)||"";return /^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))?value:"";};
+      setCohort({start:date("start"),end:date("end")});
+    }
+    readFilters();
+  },[searchParams]);
   const [query,setQuery]=useState("");
   const [sort,setSort]=useState("newest");
   const [view,setView]=useState<"board"|"table">("board");
@@ -43,16 +57,16 @@ export default function RecruiterWorkspace(){
   const selected=selectedIds.map(id=>rows.find(row=>row.id===id)).filter((row):row is Application=>Boolean(row));
   const selectedJob=selected[0]?.job_id;
   const search=query.trim().toLocaleLowerCase("tr");
-  const visibleRows=rows.filter(row=>(!jobFilter||row.job_id===Number(jobFilter))&&(!stageFilter||row.stage===stageFilter)&&(!search||[row.full_name,row.email,row.job_title].join(" ").toLocaleLowerCase("tr").includes(search))).sort((a,b)=>{
+  const visibleRows=rows.filter(row=>(!jobFilter||row.job_id===Number(jobFilter))&&(!stageFilter||row.stage===stageFilter)&&(!cohort.start||timestamp(row.created_at)>=Date.parse(cohort.start+"T00:00:00+03:00"))&&(!cohort.end||timestamp(row.created_at)<Date.parse(cohort.end+"T00:00:00+03:00")+86400000)&&(!search||[row.full_name,row.email,row.job_title].join(" ").toLocaleLowerCase("tr").includes(search))).sort((a,b)=>{
     if(sort==="score_desc")return b.score-a.score||b.id-a.id;
     if(sort==="score_asc")return a.score-b.score||b.id-a.id;
     if(sort==="name")return a.full_name.localeCompare(b.full_name,"tr")||a.id-b.id;
     return timestamp(b.created_at)-timestamp(a.created_at)||b.id-a.id;
   });
   const jobs=[...new Map(rows.map(row=>[row.job_id,row.job_title])).entries()].sort((a,b)=>a[1].localeCompare(b[1],"tr"));
-  const filtered=Boolean(query||jobFilter||stageFilter);
+  const filtered=Boolean(query||jobFilter||stageFilter||cohort.start||cohort.end);
   const hiddenSelected=selected.filter(row=>!visibleRows.some(visible=>visible.id===row.id)).length;
-  function clearFilters(){setQuery("");setJobFilter("");setStageFilter("");}
+  function clearFilters(){setQuery("");setJobFilter("");setStageFilter("");setCohort({start:"",end:""});window.history.replaceState(window.history.state,"","/ik");}
   function comparisonDisabled(row:Application){return !selectedIds.includes(row.id)&&(selectedIds.length>=3||(selectedJob!==undefined&&selectedJob!==row.job_id)||selected.some(candidate=>candidate.email.toLowerCase()===row.email.toLowerCase()));}
   function toggleComparison(row:Application){if(comparisonDisabled(row))return;setSelectedIds(current=>{if(current.includes(row.id))return current.filter(id=>id!==row.id);const chosen=rows.filter(item=>current.includes(item.id));return current.length<3&&chosen.every(item=>item.job_id===row.job_id&&item.email.toLowerCase()!==row.email.toLowerCase())?[...current,row.id]:current;});}
   function comparison(row:Application){return <label className="comparison-checkbox" draggable={false}><input type="checkbox" checked={selectedIds.includes(row.id)} disabled={comparisonDisabled(row)} onChange={()=>toggleComparison(row)} aria-label={`Karşılaştırmaya ekle: ${row.full_name} · başvuru ${row.id}`}/><span>Karşılaştır</span></label>;}
@@ -63,6 +77,7 @@ export default function RecruiterWorkspace(){
     <section className="recruiter-metrics" aria-label="Genel işe alım özeti">{metrics.map((metric,index)=><article key={metric.label}><div><span>{metric.label}</span><span aria-hidden="true">{String(index+1).padStart(2,"0")}</span></div><strong>{statsLoading?"…":metric.value===undefined?"—":Math.round(metric.value*10)/10}</strong><p>{metric.detail}</p></article>)}</section>
     <p className="recruiter-scope-note">Genel özet tüm kayıtları kapsar; aşağıdaki filtrelerden etkilenmez.</p>
     {statsError&&<div className="recruiter-error" role="alert"><p>Genel özet alınamadı: {statsError}</p><button onClick={refresh} type="button">Yeniden dene</button></div>}
+    {(cohort.start||cohort.end)&&<p className="recruiter-footnote" role="status">Rapor dönemi: {cohort.start||"Başlangıçtan"} — {cohort.end||"Bugüne"}. Başvuru tarihine göre, Türkiye saatiyle filtreleniyor. <button type="button" onClick={clearFilters}>Rapor filtrelerini temizle</button></p>}
     <section className="recruiter-filters" aria-label="Aday arama ve filtreler"><div className="recruiter-search"><label htmlFor="recruiter-query">Aday veya pozisyon ara</label><div><PositionIcon kind="search"/><input id="recruiter-query" type="search" placeholder="Ad, e-posta veya pozisyon" value={query} onChange={event=>setQuery(event.target.value)}/></div></div><div><label htmlFor="recruiter-job">Pozisyon filtresi</label><select id="recruiter-job" value={jobFilter} onChange={event=>{setJobFilter(event.target.value);setSelectedIds([]);}}><option value="">Tüm pozisyonlar</option>{jobs.map(([id,title])=><option key={id} value={id}>{title}</option>)}</select></div><div><label htmlFor="recruiter-stage">Aşama filtresi</label><select id="recruiter-stage" value={stageFilter} onChange={event=>setStageFilter(event.target.value)}><option value="">Tüm aşamalar</option>{STAGES.map(stage=><option key={stage.id} value={stage.id}>{stage.label}</option>)}</select></div><div><label htmlFor="recruiter-sort">Sıralama</label><select id="recruiter-sort" value={sort} onChange={event=>setSort(event.target.value)}><option value="newest">En yeni başvurular</option><option value="score_desc">CV uyumu: yüksekten düşüğe</option><option value="score_asc">CV uyumu: düşükten yükseğe</option><option value="name">Aday adı: A–Z</option></select></div></section>
     <div className="recruiter-results-toolbar"><p role="status">{loading?"Başvurular yükleniyor…":error&&rows.length===0?"Başvurular alınamadı":<><strong>{visibleRows.length}</strong> başvuru{filtered&&<span> / {rows.length} kayıt içinde</span>}</>}</p><div><div className="recruiter-view-switch" role="group" aria-label="Başvuru görünümü"><button type="button" aria-pressed={view==="board"} onClick={()=>setView("board")}>Aşama panosu</button><button type="button" aria-pressed={view==="table"} onClick={()=>setView("table")}>Liste görünümü</button></div><button className="recruiter-refresh" type="button" onClick={refresh} disabled={loading||statsLoading}><PositionIcon kind="refresh"/>Verileri yenile</button></div></div>
     {filtered&&<div className="recruiter-filter-summary"><span>Arama ve filtreler uygulanıyor.</span><button type="button" onClick={clearFilters}>Filtreleri temizle</button></div>}
