@@ -1,0 +1,173 @@
+/* Shared action hierarchy for the candidate and recruiter workspaces. */
+:is(.candidate-shell, .recruiter-shell) {
+  --action-border: #b47c8a;
+}
+
+button, summary { cursor: pointer; }
+button:disabled, fieldset:disabled button { cursor: not-allowed; }
+
+:is(.candidate-shell, .recruiter-shell) :is(button, a, summary, input, select, textarea):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+:is(.candidate-shell, .recruiter-shell) :is(.portal-button, .flow-primary) {
+  min-height: 48px;
+  padding: 12px 20px;
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-decoration: none;
+  transition: background-color .15s, border-color .15s, box-shadow .15s;
+}
+
+:is(.candidate-shell, .recruiter-shell) :is(.portal-button, .flow-primary):not(:disabled):hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  box-shadow: 0 2px 6px var(--accent-shadow);
+}
+:is(.candidate-shell, .recruiter-shell) .portal-button.outline:not(:disabled):hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+:is(.candidate-shell, .recruiter-shell) :is(
+  .flow-back, .positions-saved-link, .review-more, .recruiter-refresh,
+  .candidate-detail-link, .cv-compare-entry,
+  .positions-list-heading button, .position-card-footer > button,
+  .business-draft-actions button, .business-draft-actions a,
+  .cv-document-actions > a, .cv-document-actions > button,
+  .cv-inline-form button, .cv-delete-confirm button,
+  .interview-actions > a, .interview-actions > button:not(.portal-button),
+  .business-list footer > a, .business-list footer > button,
+  .profile-add, .profile-heading-actions > a, .profile-heading-actions > button:not(.portal-button)
+):where(:not(.portal-button, .flow-primary)) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 10px 15px;
+  border: 1px solid var(--action-border);
+  border-radius: 5px;
+  background: var(--card);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  text-decoration: none;
+  text-align: center;
+  transition: background-color .15s, border-color .15s;
+}
+
+:is(.candidate-shell, .recruiter-shell) :is(
+  .flow-back, .positions-saved-link, .review-more, .recruiter-refresh,
+  .candidate-detail-link, .cv-compare-entry,
+  .positions-list-heading button, .position-card-footer > button,
+  .business-draft-actions button, .business-draft-actions a,
+  .cv-document-actions > a, .cv-document-actions > button,
+  .cv-inline-form button, .cv-delete-confirm button,
+  .interview-actions > a, .interview-actions > button:not(.portal-button),
+  .business-list footer > a, .business-list footer > button,
+  .profile-add, .profile-heading-actions > a, .profile-heading-actions > button:not(.portal-button)
+):where(:not(.portal-button, .flow-primary)):not(:disabled):hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+/* The card remains one accessible button; its action gets a clear visual target. */
+.candidate-shell .positions-card-action {
+  min-height: 44px;
+  padding: 11px 15px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.candidate-shell .position-card-open:hover .positions-card-action {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+.candidate-shell .position-card-footer { flex-wrap: wrap; }
+.candidate-shell .position-card-footer > button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+:is(.candidate-shell, .recruiter-shell) .flow-secondary > summary {
+  padding: 12px 15px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+:is(.candidate-shell, .recruiter-shell) .flow-secondary > summary:hover {
+  background: var(--accent-tint);
+  border-color: var(--action-border);
+}
+:is(.candidate-shell, .recruiter-shell) .flow-secondary[open] > summary {
+  color: var(--accent);
+  border-color: var(--action-border);
+  background: var(--accent-tint);
+}
+
+.recruiter-shell :is(.flow-section-tabs button, .recruiter-view-switch button) {
+  min-height: 44px;
+  padding: 10px 15px;
+  font-size: 13px;
+  font-weight: 500;
+  border: 1px solid var(--action-border);
+  color: var(--accent);
+  background: var(--card);
+}
+.recruiter-shell :is(.flow-section-tabs button, .recruiter-view-switch button)[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.recruiter-shell .recruiter-table th a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--action-border);
+  border-radius: 4px;
+  color: var(--accent);
+  background: var(--card);
+}
+.recruiter-shell .recruiter-table th a:hover { background: var(--accent-tint); }
+.recruiter-open-hint { font-size: 11px; font-weight: 500; white-space: nowrap; }
+.candidate-shell .cv-document-actions { gap: 10px; }
+.candidate-shell .cv-document-actions > a:first-child {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+.candidate-shell .cv-document-actions > a:first-child:not(:disabled):hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+.candidate-shell .cv-document-actions > button:last-child {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+@media (max-width: 650px) {
+  .recruiter-shell .recruiter-results-toolbar > div { flex-wrap: wrap; gap: 10px; }
+  .recruiter-shell .flow-section-tabs button { flex: 1 1 150px; }
+  .candidate-shell .cv-document-actions > :is(a, button) { flex: 1 1 130px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.candidate-shell, .recruiter-shell) :is(button, a) { transition: none; }
+}
