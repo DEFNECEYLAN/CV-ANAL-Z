@@ -37,6 +37,8 @@ cd backend
 
 ## Aday ve İK iş akışları
 
+- Adayın ana akışı üç aşamadır: pozisyon seçimi, CV seçimi veya yükleme ve özel analiz sonucu. Analiz işlemi başvuru oluşturmaz; aday sonuç ekranındaki **Başvuruyu gönder** işlemiyle ayrıca onay verir. Ana menü Pozisyonlar, Başvurularım ve Profilim olarak düzenlenmiştir; CV kütüphanesi ve hesap ayarları profil altında bulunur.
+- İK akışı ilan seçimi, aday inceleme ve karar veya görüşme planlama etrafında düzenlenmiştir. Aday detayında özet, karar ve görüşme, mesajlar ve geçmiş ayrı bölümlerdedir. Analiz dayanakları ve ek değerlendirmeler ihtiyaç olduğunda açılır. Bölüm bağlantıları ve bildirimler ilgili alanı açar; seçilen detay bölümü sayfa yenilendiğinde korunur.
 - İK ilanlarında çalışma biçimi, istihdam türü, son başvuru tarihi ve tercih edilen yetkinlikler tanımlanabilir. Süresi dolan ilanlara yeni başvuru alınmaz. Tercih edilen yetkinlikler CV puanına eklenmez.
 - Adaylar CV seçimini ve ön yazısını kendi hesaplarında taslak olarak saklayıp daha sonra gönderebilir. Taslak bir başvuru değildir; gönderim sırasında güncel ilan koşulları yeniden kontrol edilir.
 - İK değerlendirmelerinde teknik yetkinlik, iletişim ve problem çözme için 1–5 puan ve somut gözlem kaydedilebilir. Bu kayıtlar başvuru aşamasını veya CV puanını kendiliğinden değiştirmez.

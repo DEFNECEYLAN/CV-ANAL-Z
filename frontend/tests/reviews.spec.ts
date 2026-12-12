@@ -26,7 +26,7 @@ with SessionLocal() as db:
   await page.getByLabel("Şifre",{exact:true}).fill("Reviews-HR-Password!");
   await page.getByRole("button",{name:"Giriş yap",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Aday panosu",exact:true})).toBeVisible();
-  await page.goto(`/ik/aday/${id}`);
+  await page.goto(`/ik/aday/${id}`);await page.getByRole("button",{name:"Karar ve görüşme",exact:true}).click();
   const panel=page.getByRole("region",{name:"İK görüşme ve karar kayıtları"});
   await expect(panel.getByText("Bu başvuru için henüz görüşme kaydı yok.",{exact:false})).toBeVisible();
   const form=panel.getByRole("form",{name:"Yeni görüşme kaydı"});
@@ -66,7 +66,9 @@ with SessionLocal() as db:
   await panel.screenshot({path:"../work/reviews-mobile.png"});
   await page.setViewportSize({width:1440,height:1000});
   const timeline=page.getByRole("region",{name:"Başvuru süreç geçmişi"});
+  await page.getByRole("button",{name:"Mesajlar ve geçmiş",exact:true}).click();
   await expect(timeline.getByRole("heading",{name:"Görüşme değerlendirmesi",exact:true})).toHaveCount(2);
+  await page.getByRole("button",{name:"Karar ve görüşme",exact:true}).click();
   const stage=page.getByRole("combobox",{name:"Aşama",exact:true});
   await stage.selectOption("mulakat");
   let dialog=page.getByRole("dialog",{name:"Aşama değişikliğini kaydedin"});
@@ -79,6 +81,7 @@ with SessionLocal() as db:
   await dialog.getByRole("button",{name:"Değişikliği kaydet",exact:true}).click();
   await expect(dialog).toHaveCount(0);
   await expect(stage).toHaveValue("mulakat");
+  await page.getByRole("button",{name:"Mesajlar ve geçmiş",exact:true}).click();
   await expect(timeline.getByText("API deneyimi proje örnekleriyle doğrulandığı için teknik görüşme planlandı.",{exact:true})).toBeVisible();
   await page.reload();
   await expect(timeline.getByRole("heading",{name:"Aşama değiştirildi",exact:true})).toHaveCount(1);
@@ -87,6 +90,7 @@ with SessionLocal() as db:
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await timeline.screenshot({path:"../work/process-timeline-mobile.png"});
   await page.goto("/ik");
+  await page.getByRole("button",{name:"Aşama panosu",exact:true}).click();
   const card=page.locator("article").filter({has:page.locator(`a[href="/ik/aday/${id}"]`)});
   await card.getByRole("combobox",{name:"Aşama",exact:true}).selectOption("teklif");
   dialog=page.getByRole("dialog",{name:"Aşama değişikliğini kaydedin"});
@@ -94,11 +98,13 @@ with SessionLocal() as db:
   await dialog.getByLabel("Değişiklik gerekçesi").fill("Görüşme bulguları ve pozisyon gereksinimleri doğrultusunda teklif aşamasına geçildi.");
   await dialog.getByRole("button",{name:"Değişikliği kaydet",exact:true}).click();
   await expect(dialog).toHaveCount(0);
-  await page.goto(`/ik/aday/${id}`);
-  await expect(timeline.getByRole("heading",{name:"Aşama değiştirildi",exact:true})).toHaveCount(2);
+  await page.goto(`/ik/aday/${id}`);await page.getByRole("button",{name:"Karar ve görüşme",exact:true}).click();
   await expect(stage).toHaveValue("teklif");
+  await page.getByRole("button",{name:"Mesajlar ve geçmiş",exact:true}).click();
+  await expect(timeline.getByRole("heading",{name:"Aşama değiştirildi",exact:true})).toHaveCount(2);
   await page.setViewportSize({width:1440,height:1000});
   await page.goto("/ik");
+  await page.getByRole("button",{name:"Aşama panosu",exact:true}).click();
   const dragCard=page.locator("article").filter({has:page.locator(`a[href="/ik/aday/${id}"]`)});
   const transfer=await page.evaluateHandle(()=>new DataTransfer());
   await dragCard.dispatchEvent("dragstart",{dataTransfer:transfer});
@@ -108,8 +114,9 @@ with SessionLocal() as db:
   await dialog.getByLabel("Değişiklik gerekçesi").fill("Ek teknik kanıtları değerlendirmek için başvuru yeniden ön eleme aşamasına alındı.");
   await dialog.getByRole("button",{name:"Değişikliği kaydet",exact:true}).click();
   await expect(dialog).toHaveCount(0);
-  await page.goto(`/ik/aday/${id}`);
-  await expect(timeline.getByRole("heading",{name:"Aşama değiştirildi",exact:true})).toHaveCount(3);
+  await page.goto(`/ik/aday/${id}`);await page.getByRole("button",{name:"Karar ve görüşme",exact:true}).click();
   await expect(stage).toHaveValue("on_eleme");
+  await page.getByRole("button",{name:"Mesajlar ve geçmiş",exact:true}).click();
+  await expect(timeline.getByRole("heading",{name:"Aşama değiştirildi",exact:true})).toHaveCount(3);
   expect(errors).toEqual([]);
 });

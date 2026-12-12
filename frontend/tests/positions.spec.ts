@@ -1,3 +1,4 @@
+import {analyzeAndApply,privateAnalysis} from "./support/flow";
 import {test,expect,type Page} from "@playwright/test";
 
 const jobs=[
@@ -37,8 +38,35 @@ test("position search combines department and experience filters and clears no-r
   await page.getByLabel("Pozisyon veya yetkinlik",{exact:true}).fill("İSTANBUL");await expect(cards).toHaveCount(1);
 });
 
+test("three-step analysis keeps the CV private until an explicit application is sent",async({page})=>{
+  await fixture(page);
+  let submissions=0;
+  await page.route("**/api/candidate/cvs",route=>route.request().method()==="GET"?route.fulfill({json:{items:[],used_bytes:0,max_files:20,max_bytes:50000000}}):route.fulfill({status:201,json:{document:{id:7,title:"Özgeçmiş",filename:"cv.txt",byte_size:80,created_at:"2026-12-01"}}}));
+  const analysis={...privateAnalysis(),job_id:101,job_basis:{...privateAnalysis().job_basis,...jobs[0]}};
+  await page.route("**/api/candidate/cvs/7/analyze",route=>route.fulfill({json:analysis}));
+  await page.route("**/api/applications",route=>{submissions++;return route.fulfill({json:{id:71}});});
+  await page.goto("/aday");
+  await expect(page.getByRole("navigation",{name:"Aday çalışma alanı",exact:true}).getByRole("link")).toHaveCount(3);
+  await page.setViewportSize({width:1440,height:1000});await page.screenshot({path:"../work/flow-step-1.png",fullPage:true});
+  await page.getByRole("button",{name:/Backend Geliştirici/}).click();
+  await expect(page.locator('.workflow-steps [aria-current="step"]')).toContainText("CV’ni seç");
+  await expect(page.locator(".positions-job-list article")).toHaveCount(0);
+  await page.getByLabel("Özgeçmiş (PDF, DOCX, TXT)",{exact:true}).setInputFiles({name:"cv.txt",mimeType:"text/plain",buffer:Buffer.from("Python ve SQL ile kurumsal uygulama geliştirme deneyimi.")});
+  await page.screenshot({path:"../work/flow-step-2.png",fullPage:true});
+  await page.getByRole("button",{name:"Analiz sonucunu gör",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Analiziniz hazır",exact:true})).toBeVisible();
+  expect(submissions).toBe(0);
+  await expect(page.getByText("Henüz başvuru gönderilmedi.",{exact:false})).toBeVisible();
+  await page.screenshot({path:"../work/flow-step-3.png",fullPage:true});
+  for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
+  await page.getByRole("button",{name:"Başvuruyu gönder",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Başvurunuz kaydedildi.",exact:true})).toBeVisible();
+  expect(submissions).toBe(1);
+  await expect(page.getByRole("button",{name:"Başvuruyu gönder",exact:true})).toHaveCount(0);
+});
+
 test("exam records remain distinct, prioritize active work and expose all statuses",async({page})=>{
-  await fixture(page);await page.goto("/aday");const exams=page.getByRole("region",{name:"Mesleki değerlendirmelerim",exact:true});
+  await fixture(page);await page.goto("/aday");await page.locator("summary").filter({hasText:/^Mesleki değerlendirmelerim$/}).click();const exams=page.getByRole("region",{name:"Mesleki değerlendirmelerim",exact:true});
   await expect(exams.locator("li")).toHaveCount(3);await expect(exams.locator("li").first()).toContainText("#14");
   await expect(exams.getByRole("link",{name:/Devam et/})).toHaveAttribute("href","/sinav/14");
   await expect(exams.getByRole("link",{name:/Sınava git/})).toHaveAttribute("href","/sinav/13");
@@ -52,10 +80,11 @@ test("job selection preserves application version and upload, refresh errors ret
   const form=page.locator(".positions-application-form");await expect(form.getByRole("heading",{name:"Backend Geliştirici",exact:true})).toBeVisible();
   await form.getByLabel("Özgeçmiş (PDF, DOCX, TXT)",{exact:true}).setInputFiles({name:"ozgecmis.txt",mimeType:"text/plain",buffer:Buffer.from("Python ve SQL ile servis geliştirme deneyimi.")});
   let submitted=false;
-  await page.route("**/api/applications",async route=>{const body=route.request().postDataBuffer()?.toString()??"";expect(body).toMatch(/name="job_id"\r\n\r\n101/);expect(body).toMatch(/name="job_version"\r\n\r\n4/);expect(body).toContain('filename="ozgecmis.txt"');submitted=true;await route.fulfill({status:409,json:{detail:"İlan koşulları güncellendi. İlanı yeniden inceleyin."}});});
-  await form.getByRole("button",{name:"Analiz et ve başvur",exact:true}).click();await expect(form.getByText("İlan koşulları güncellendi. İlanı yeniden inceleyin.",{exact:true})).toBeVisible();expect(submitted).toBe(true);
+  await page.route("**/api/candidate/cvs",async route=>{expect(route.request().postDataBuffer()?.toString()).toContain('filename="ozgecmis.txt"');await route.fulfill({status:201,json:{document:{id:7,title:"Özgeçmiş",filename:"ozgecmis.txt",byte_size:80,created_at:"2026-12-01"}}});});
+  await page.route("**/api/candidate/cvs/7/analyze",async route=>{expect(route.request().postDataJSON()).toEqual({job_id:101,job_version:4});submitted=true;await route.fulfill({status:409,json:{detail:"İlan koşulları güncellendi. İlanı yeniden inceleyin."}});});
+  await analyzeAndApply(page);await expect(form.getByText("İlan koşulları güncellendi. İlanı yeniden inceleyin.",{exact:true})).toBeVisible();expect(submitted).toBe(true);
   await page.route("**/api/jobs",route=>route.fulfill({status:503,json:{detail:"İlan listesi şu anda alınamıyor."}}));
-  await page.getByRole("button",{name:"İlan listesini yenile",exact:true}).click();await expect(page.getByRole("alert").filter({hasText:"İlan listesi şu anda alınamıyor."})).toBeVisible();await expect(form).toBeVisible();await expect(page.locator(".positions-job-list article")).toHaveCount(3);
+  await page.getByText("İlan koşullarını incele",{exact:true}).click();await page.getByRole("button",{name:"İlan listesini yenile",exact:true}).click();await expect(page.getByRole("alert").filter({hasText:"İlan listesi şu anda alınamıyor."})).toBeVisible();await expect(form).toBeVisible();await page.getByRole("button",{name:"← Pozisyonlara dön",exact:true}).click();await expect(page.locator(".positions-job-list article")).toHaveCount(3);
   await page.route("**/api/jobs",route=>route.fulfill({json:[]}));await page.getByRole("button",{name:"İlan listesini yenile",exact:true}).click();await expect(page.getByRole("heading",{name:"Şu anda açık pozisyon bulunmuyor.",exact:true})).toBeVisible();await expect(form).toHaveCount(0);
   for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
   expect(errors).toEqual([]);

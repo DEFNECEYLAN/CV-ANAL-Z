@@ -1,3 +1,4 @@
+import {candidateTool} from "./support/flow";
 import {execFileSync} from "node:child_process";
 import {backendPython} from "./support/python";
 import {test,expect} from "@playwright/test";
@@ -18,7 +19,7 @@ with SessionLocal() as db:
  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
  await page.goto("/giris");await page.getByRole("button",{name:"Aday hesabı oluşturun",exact:true}).click();
  await page.getByLabel("Ad soyad").fill("CV Karşılaştırma Adayı");await page.getByLabel("E-posta adresi").fill(`comparison-${marker}@example.com`);await page.getByLabel("Şifre",{exact:true}).fill("CV-Comparison-Password!");await page.getByRole("button",{name:"Aday hesabı oluştur",exact:true}).click();
- await page.getByRole("link",{name:"CV Kütüphanem",exact:true}).click();await page.getByRole("link",{name:"İki CV’yi karşılaştır ↗",exact:true}).click();await expect(page.getByRole("heading",{name:"Karşılaştırmak için iki CV kaydedin."})).toBeVisible();await page.getByRole("link",{name:"CV ekle ↗",exact:true}).click();
+ await candidateTool(page,"CV Kütüphanem");await page.getByRole("link",{name:"İki CV’yi karşılaştır ↗",exact:true}).click();await expect(page.getByRole("heading",{name:"Karşılaştırmak için iki CV kaydedin."})).toBeVisible();await page.getByRole("link",{name:"CV ekle ↗",exact:true}).click();
  const upload=page.getByRole("form",{name:"CV kütüphanesine yükle"});
  async function add(title:string,content:string){await upload.getByLabel("Belge adı",{exact:true}).fill(title);await upload.getByLabel("CV dosyası",{exact:true}).setInputFiles({name:title+".txt",mimeType:"text/plain",buffer:Buffer.from(content)});const response=page.waitForResponse(r=>r.url().endsWith("/api/candidate/cvs")&&r.request().method()==="POST");await upload.getByRole("button",{name:"CV’yi kaydet",exact:true}).click();const body=await(await response).json();await expect(page.getByRole("heading",{name:title,exact:true})).toBeVisible();return body.document.id;}
  const first=await add("Referans Belge","Python ile backend servisleri geliştirdim.");const second=await add("Güncel Belge","Python ile backend servisleri geliştirdim.\nSQL ile raporlama projesi hazırladım.");

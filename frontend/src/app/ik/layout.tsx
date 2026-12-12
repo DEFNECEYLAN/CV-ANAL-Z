@@ -1,5 +1,6 @@
 "use client";
 import "./recruiter.css";
+import "@/components/workflow.css";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -12,7 +13,7 @@ const links = [
   { href: "/ik", label: "Pano" },
   { href: "/ik/ilanlar", label: "İlanlar" },
   { href: "/ik/raporlar", label: "Raporlar" },
-  { href: "/ik/ayarlar", label: "Hesap ayarları" },
+
 ];
 
 export default function RecruiterLayout({ children }: { children: React.ReactNode }) {
@@ -55,6 +56,7 @@ export default function RecruiterLayout({ children }: { children: React.ReactNod
           })}
           <NotificationBadge href="/ik/bildirimler"/>
         </nav>
+        <details className="recruiter-supplement"><summary>Hesap ve ayarlar</summary><Link href="/ik/ayarlar">Hesap ayarları</Link></details>
         <button
           type="button"
           onClick={async () => {

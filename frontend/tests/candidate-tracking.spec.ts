@@ -1,3 +1,4 @@
+import {analyzeAndApply} from "./support/flow";
 import {execFileSync} from "node:child_process";
 import {backendPython} from "./support/python";
 import {randomUUID} from "node:crypto";
@@ -27,7 +28,7 @@ with SessionLocal() as db:
  await page.goto("/giris");await page.getByRole("button",{name:"Aday hesabı oluşturun",exact:true}).click();await page.getByLabel("Ad soyad").fill("Başvuru Takip Adayı");await page.getByLabel("E-posta adresi").fill(`tracking-${marker}@example.com`);await page.getByLabel("Şifre",{exact:true}).fill("Tracking-Candidate-Password!");await page.getByRole("button",{name:"Aday hesabı oluştur",exact:true}).click();
  await page.getByRole("link",{name:"Başvurularım",exact:true}).click();await expect(page.getByRole("heading",{name:"Henüz bir başvurunuz yok.",exact:true})).toBeVisible();
  await page.getByRole("link",{name:"Pozisyonlar",exact:true}).click();await page.getByRole("button",{name:new RegExp(title)}).click();await page.getByLabel("Özgeçmiş (PDF, DOCX, TXT)").setInputFiles({name:"ozgecmis.txt",mimeType:"text/plain",buffer:Buffer.from("Python ve SQL ile iş süreçlerini destekleyen backend uygulamaları geliştirdim.")});
- const applied=page.waitForResponse(r=>r.url().endsWith("/api/applications")&&r.request().method()==="POST");await page.getByRole("button",{name:"Analiz et ve başvur",exact:true}).click();const application=await (await applied).json();
+ const applied=page.waitForResponse(r=>r.url().endsWith("/api/applications")&&r.request().method()==="POST");await analyzeAndApply(page);const application=await (await applied).json();
  await page.getByRole("link",{name:/Kaydedilen başvuruyu takip et/}).click();await expect(page.getByRole("heading",{name:title,exact:true})).toBeVisible();await expect(page.getByRole("heading",{name:"Başvuru alındı",exact:true})).toBeVisible();await expect(page.getByRole("heading",{name:"Puanın arkasında ne var?",exact:true})).toBeVisible();
  await page.reload();await expect(page.getByRole("region",{name:"Değerlendirmeye esas ilan koşulları"})).toBeVisible();
  const hr=await browser.newContext();const headers={"X-CVDoJo-Request":"1"};

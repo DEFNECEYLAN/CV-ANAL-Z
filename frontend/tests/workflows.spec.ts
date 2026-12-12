@@ -1,3 +1,4 @@
+import {analyzeAndApply} from "./support/flow";
 import {execFileSync} from "node:child_process";
 import {backendPython} from "./support/python";
 import {test, expect} from "@playwright/test";
@@ -22,11 +23,11 @@ test("responsive home and protected candidate workflow", async ({page}) => {
   await page.getByLabel("Şifre",{exact:true}).fill("Browser-Secure-Password!");
   await page.getByRole("button",{name:"Aday hesabı oluştur",exact:true}).click();
   await expect(page).toHaveURL(/aday/);
-  await expect(page).toHaveURL(/aday\/ozet$/);
+  await expect(page).toHaveURL(/aday$/);
   await page.getByRole("link",{name:"Pozisyonlar",exact:true}).click();
-  await expect(page.getByRole("heading",{name:"Bir sonraki adımınız için rol seçin."})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Size uygun pozisyonu seçin."})).toBeVisible();
   expect(await page.evaluate(()=>document.cookie.includes("cvdojo_session"))).toBe(false);
-  await page.getByRole("button",{name:"Oturumu kapat"}).click();
+  await page.getByText("Diğer",{exact:true}).click();await page.getByRole("button",{name:"Oturumu kapat"}).click();
   await expect(page).toHaveURL(/giris/);
   await page.goto("/ik");
   await expect(page).toHaveURL(/giris/);
@@ -61,10 +62,11 @@ with SessionLocal() as db:
   await page.getByRole("button",{name:new RegExp(title)}).click();
   await page.getByLabel("Özgeçmiş (PDF, DOCX, TXT)").setInputFiles({name:"ozgecmis.txt",mimeType:"text/plain",buffer:Buffer.from("Deneyim\nFastAPI ile servisler geliştirdim.\nSQL sorgularını iyileştirdim.\nGit ile sürüm yönetimi yaptım.")});
   const responsePromise=page.waitForResponse(r=>r.url().endsWith("/api/applications") && r.request().method()==="POST");
-  await page.getByRole("button",{name:"Analiz et ve başvur"}).click();
+  await analyzeAndApply(page);
   const response=await responsePromise;
   expect(response.ok()).toBe(true);
   const application=await response.json();
+  await page.getByText("Analizin dayanakları ve ayrıntılar",{exact:true}).click();
   const report=page.getByRole("region",{name:"CV analizinin gerekçeleri"});
   await expect(report.getByRole("heading",{name:"Puanın arkasında ne var?"})).toBeVisible();
   await expect(report.getByText("İlişkili teknolojiden çıkarım",{exact:true})).toBeVisible();
@@ -84,6 +86,7 @@ with SessionLocal() as db:
   await expect(hr).toHaveURL(/\/ik$/);
   await expect(hr.getByRole("heading",{name:"Aday panosu",exact:true})).toBeVisible();
   await hr.goto(`/ik/aday/${application.id}`);
+  await hr.getByText("Analiz dayanakları, yetkinlik açığı ve CV metni",{exact:true}).click();
   const hrReport=hr.getByRole("region",{name:"CV analizinin gerekçeleri"});
   await expect(hrReport.getByRole("heading",{name:"Python",exact:true})).toBeVisible();
   await expect(hrReport.getByText("İlişkili teknolojiden çıkarım",{exact:true})).toBeVisible();

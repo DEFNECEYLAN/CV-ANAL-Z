@@ -2,6 +2,7 @@
 import "@/components/business-features.css";
 
 import Link from "next/link";
+import {WorkflowSteps} from "@/components/WorkflowSteps";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { NotificationAnchor } from "@/components/NotificationAnchor";
@@ -28,6 +29,12 @@ const sectionLabels: Record<string, string> = {
 
 export default function CandidateDetailPage() {
   const params = useParams<{ id: string }>();
+  const [panel,setPanel]=useState<"overview"|"decision"|"communication">("overview");
+  useEffect(()=>{function section(){const hash=window.location.hash;setPanel(hash==="#mulakatlar"||hash==="#basvuru-durumu"?"decision":hash==="#mesajlar"||hash==="#geri-cekme"?"communication":"overview");}section();window.addEventListener("hashchange",section);return()=>window.removeEventListener("hashchange",section);},[]);
+  function selectPanel(value:"overview"|"decision"|"communication"){
+    setPanel(value);
+    window.history.replaceState(window.history.state,"",window.location.pathname+(value==="decision"?"#basvuru-durumu":value==="communication"?"#mesajlar":""));
+  }
   const [moveStage,setMoveStage]=useState<string|null>(null);
   const [historyRevision,setHistoryRevision]=useState(0);
   const [item, setItem] = useState<Application | null>(null);
@@ -60,6 +67,7 @@ export default function CandidateDetailPage() {
 
   return (
     <div>
+      <WorkflowSteps steps={[{label:"İlanı seç",href:`/ik?job_id=${item.job_id}`},{label:"Adayı incele"},{label:"Karar ver / görüşme planla"}]} current={panel==="decision"?3:2}/>
       <NotificationAnchor/>
       {moveStage&&<StageChangeDialog candidate={item} stage={moveStage} onSaved={updated=>{setItem(updated);setMoveStage(null);setHistoryRevision(value=>value+1);}} onCancel={()=>setMoveStage(null)} />}
       <Link href="/ik" className="text-sm text-muted">
@@ -71,24 +79,11 @@ export default function CandidateDetailPage() {
           <h1 className="text-2xl font-semibold tracking-tight">{item.full_name}</h1>
           <p className="mt-1 text-sm text-muted">{item.email}</p>
         </div>
-        <label className="text-sm">
-          Aşama
-          <select
-            value={item.stage}
-            disabled={item.stage==="geri_cekildi"}
-            onChange={event=>{if(event.target.value!==item.stage)setMoveStage(event.target.value);}}
-            className="mt-2 block rounded-2xl border border-line bg-card px-3 py-2"
-          >
-            {STAGES.map((stage) => (
-              <option key={stage.id} value={stage.id} disabled={stage.id==="geri_cekildi"}>
-                {stage.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div><p className="text-sm text-muted">Güncel aşama: {STAGES.find(stage=>stage.id===item.stage)?.label}</p><button type="button" className="flow-primary" onClick={()=>selectPanel("decision")}>Karar ve görüşmeye geç ↗</button></div>
       </div>
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-[220px_1fr]">
+      <nav className="flow-section-tabs" aria-label="Başvuru bölümleri">{([["overview","Aday özeti"],["decision","Karar ve görüşme"],["communication","Mesajlar ve geçmiş"]] as const).map(([id,label])=><button type="button" key={id} aria-pressed={panel===id} aria-controls={`hr-${id}`} onClick={()=>selectPanel(id)}>{label}</button>)}</nav>
+<section id="hr-overview" className="flow-section-content" hidden={panel!=="overview"} aria-label="Aday özeti">      <div className="mt-6 grid gap-4 lg:grid-cols-[220px_1fr]">
         <article className="flex flex-col items-center rounded-[28px] border border-line bg-card p-5">
           <ScoreRing score={item.score} size={120} />
           <p className="mt-3 text-sm text-muted">Kayıtlı CV uyumu</p>
@@ -144,15 +139,11 @@ export default function CandidateDetailPage() {
         </article>
       </div>
 
-      <ApplicationWithdrawal key={`withdrawal-${item.id}`} applicationId={item.id} stage={item.stage} onRefresh={async()=>{setItem(await api.application("",item.id));setHistoryRevision(value=>value+1);}}/>
       {item.cover_letter&&<section className="business-card business-detail-section" aria-label="Adayın ön yazısı"><h3>Adayın ön yazısı</h3><p>{item.cover_letter}</p></section>}
       {item.job_basis&&<JobBasisNotice basis={item.job_basis}/>}
       <ApplicationPortfolio key={`portfolio-${item.id}`} applicationId={item.id}/>
-      <ApplicationMessages key={`messages-${item.id}`} applicationId={item.id} role="recruiter"/>
-      <ApplicationInterviews key={`interviews-${item.id}`} applicationId={item.id} manage readOnly={item.stage==="geri_cekildi"}/>
-      <ProcessTimeline key={`timeline-${item.id}`} applicationId={item.id} revision={historyRevision} />
-      <RecruiterReviews key={item.id} applicationId={item.id} onSaved={()=>setHistoryRevision(value=>value+1)} />
 
+<details className="flow-secondary"><summary>Analiz dayanakları, yetkinlik açığı ve CV metni</summary>
       {item.explanation && <AnalysisExplanation report={item.explanation} />}
 
       <article id="degerlendirme" className="mt-4 rounded-[28px] border border-line bg-card p-5">
@@ -161,21 +152,7 @@ export default function CandidateDetailPage() {
             <h2 className="text-lg">Yetkinlik açığı</h2>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed">{item.gap.narrative}</p>
           </div>
-          <div className="flex flex-col gap-2">
-            <button
-              type="button"
-              onClick={() => createExam().catch((err: Error) => setError(err.message))}
-              disabled={pending || Boolean(item.exam_id)||item.stage==="geri_cekildi"}
-              className="rounded-full bg-pine px-4 py-2 text-sm text-white disabled:opacity-60"
-            >
-              {item.exam_id ? "Başvuru sınavı hazır" : pending ? "Üretiliyor…" : "Başvuruya sınav bağla"}
-            </button>
-            {item.exam_id && (
-              <Link href={`/sinav/${item.exam_id}`} className="text-center text-sm underline">
-                Sınavı aç
-              </Link>
-            )}
-          </div>
+
         </div>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <div>
@@ -220,6 +197,42 @@ export default function CandidateDetailPage() {
           {item.cv_text}
         </pre>
       </article>
+</details>
+</section>
+<section id="hr-decision" className="flow-section-content" hidden={panel!=="decision"} aria-label="Karar ve görüşme">        <label className="text-sm">
+          Aşama
+          <select
+            value={item.stage}
+            disabled={item.stage==="geri_cekildi"}
+            onChange={event=>{if(event.target.value!==item.stage)setMoveStage(event.target.value);}}
+            className="mt-2 block rounded-2xl border border-line bg-card px-3 py-2"
+          >
+            {STAGES.map((stage) => (
+              <option key={stage.id} value={stage.id} disabled={stage.id==="geri_cekildi"}>
+                {stage.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      <ApplicationInterviews key={`interviews-${item.id}`} applicationId={item.id} manage readOnly={item.stage==="geri_cekildi"}/>
+      <RecruiterReviews key={item.id} applicationId={item.id} onSaved={()=>setHistoryRevision(value=>value+1)} /><details className="flow-secondary"><summary>Mesleki değerlendirme ve sınav</summary>          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={() => createExam().catch((err: Error) => setError(err.message))}
+              disabled={pending || Boolean(item.exam_id)||item.stage==="geri_cekildi"}
+              className="rounded-full bg-pine px-4 py-2 text-sm text-white disabled:opacity-60"
+            >
+              {item.exam_id ? "Başvuru sınavı hazır" : pending ? "Üretiliyor…" : "Başvuruya sınav bağla"}
+            </button>
+            {item.exam_id && (
+              <Link href={`/sinav/${item.exam_id}`} className="text-center text-sm underline">
+                Sınavı aç
+              </Link>
+            )}
+          </div></details></section>
+<section id="hr-communication" className="flow-section-content" hidden={panel!=="communication"} aria-label="Mesajlar ve geçmiş">      <ApplicationWithdrawal key={`withdrawal-${item.id}`} applicationId={item.id} stage={item.stage} onRefresh={async()=>{setItem(await api.application("",item.id));setHistoryRevision(value=>value+1);}}/>
+      <ApplicationMessages key={`messages-${item.id}`} applicationId={item.id} role="recruiter"/>
+      <ProcessTimeline key={`timeline-${item.id}`} applicationId={item.id} revision={historyRevision} /></section>
     </div>
   );
 }

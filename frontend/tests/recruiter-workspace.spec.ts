@@ -54,7 +54,7 @@ test("recruiter filters and sorts table while global metrics retain their scope"
   await page.getByLabel("Sıralama",{exact:true}).selectOption("score_asc");await expect(table.locator("tbody tr").first()).toContainText("Deniz Akın");
   await page.getByLabel("Aday veya pozisyon ara",{exact:true}).fill("İPEK");await expect(table.locator("tbody tr")).toHaveCount(2);
   await page.getByLabel("Aşama filtresi",{exact:true}).selectOption("basvuru");await expect(table.locator("tbody tr")).toHaveCount(1);await expect(table.locator("tbody tr").first()).toContainText("0 / 100");
-  await expect(page.getByRole("region",{name:"Genel işe alım özeti",exact:true}).getByText("6",{exact:true})).toBeVisible();
+  await page.getByText("Genel işe alım özeti",{exact:true}).click();await expect(page.getByRole("region",{name:"Genel işe alım özeti",exact:true}).getByText("6",{exact:true})).toBeVisible();
   await page.getByLabel("Pozisyon filtresi",{exact:true}).selectOption("20");await expect(page.getByRole("heading",{name:"Bu filtrelerle eşleşen başvuru yok.",exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Tüm başvuruları göster",exact:true}).click();await expect(table.locator("tbody tr")).toHaveCount(6);
   await page.setViewportSize({width:1440,height:1000});await page.screenshot({path:"../work/recruiter-table-desktop.png",fullPage:true});
@@ -71,7 +71,7 @@ test("comparison survives view changes, respects job and identity constraints an
 });
 
 test("both views require confirmation for stage changes and preserve terminal withdrawals",async({page})=>{
-  const writes=await fixture(page);await page.goto("/ik");const terminal=page.getByRole("region",{name:"Geri çekildi aşaması",exact:true});const card=terminal.locator("article");await expect(card).toHaveAttribute("draggable","false");await expect(card.getByLabel("Aşama",{exact:true})).toBeDisabled();
+  const writes=await fixture(page);await page.goto("/ik");await page.getByRole("button",{name:"Aşama panosu",exact:true}).click();const terminal=page.getByRole("region",{name:"Geri çekildi aşaması",exact:true});const card=terminal.locator("article");await expect(card).toHaveAttribute("draggable","false");await expect(card.getByLabel("Aşama",{exact:true})).toBeDisabled();
   await page.getByRole("button",{name:"Liste görünümü",exact:true}).click();const row=page.getByRole("row").filter({has:page.getByRole("link",{name:"Deniz Akın",exact:true})});await row.getByLabel("Aşama",{exact:true}).selectOption("mulakat");
   const dialog=page.getByRole("dialog",{name:"Aşama değişikliğini kaydedin",exact:true});await expect(dialog).toBeVisible();expect(writes).toHaveLength(0);await dialog.getByRole("button",{name:"Vazgeç",exact:true}).click();await expect(row.getByLabel("Aşama",{exact:true})).toHaveValue("basvuru");
   await row.getByLabel("Aşama",{exact:true}).selectOption("mulakat");await dialog.getByLabel("Değişiklik gerekçesi",{exact:true}).fill("Görüşmede teknik deneyimi ayrıntılı değerlendireceğiz.");await dialog.getByRole("button",{name:"Değişikliği kaydet",exact:true}).click();await expect(dialog).not.toBeVisible();await expect(row.getByLabel("Aşama",{exact:true})).toHaveValue("mulakat");expect(writes).toHaveLength(1);

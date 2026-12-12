@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import {WorkflowSteps} from "@/components/WorkflowSteps";
 import {useSearchParams} from "next/navigation";
 import {useEffect,useState} from "react";
 import {StageChangeDialog} from "@/components/StageChangeDialog";
@@ -39,7 +40,7 @@ export default function RecruiterWorkspace(){
   },[searchParams]);
   const [query,setQuery]=useState("");
   const [sort,setSort]=useState("newest");
-  const [view,setView]=useState<"board"|"table">("board");
+  const [view,setView]=useState<"board"|"table">("table");
   const [error,setError]=useState("");
   const [statsError,setStatsError]=useState("");
   const [loading,setLoading]=useState(true);
@@ -73,9 +74,11 @@ export default function RecruiterWorkspace(){
   const metrics=[{label:"Açık ilan",value:stats?.jobs,detail:"Yayımdaki pozisyonlar"},{label:"Toplam başvuru",value:stats?.applications,detail:"Kayıtlı tüm başvurular"},{label:"Ortalama CV uyumu",value:stats?.average_score,detail:"İlan gereksinimleriyle eşleşme"},{label:"İlerleyen aday",value:stats?.advanced,detail:"Süreçte ilerleyen başvurular"}];
   return <div className="recruiter-workspace">
     {moveTarget&&<StageChangeDialog key={`${moveTarget.candidate.id}-${moveTarget.stage}`} candidate={moveTarget.candidate} stage={moveTarget.stage} onSaved={moved} onCancel={()=>setMoveTarget(null)}/>}
-    <header className="recruiter-heading"><div><p className="eyebrow">İNSAN KAYNAKLARI / BAŞVURU YÖNETİMİ</p><h1>Aday panosu</h1><p>Başvuruları inceleyin, adayları karşılaştırın ve değerlendirme sürecini takip edin.</p></div><Link href="/ik/ilanlar" className="portal-button small">İlanları yönet <span aria-hidden="true">↗</span></Link></header>
-    <section className="recruiter-metrics" aria-label="Genel işe alım özeti">{metrics.map((metric,index)=><article key={metric.label}><div><span>{metric.label}</span><span aria-hidden="true">{String(index+1).padStart(2,"0")}</span></div><strong>{statsLoading?"…":metric.value===undefined?"—":Math.round(metric.value*10)/10}</strong><p>{metric.detail}</p></article>)}</section>
+    <header className="recruiter-heading"><div><p className="eyebrow">İNSAN KAYNAKLARI / BAŞVURU YÖNETİMİ</p><h1>Aday panosu</h1><p>İlanı seçin, adayın detayını açın ve sonraki adımı belirleyin.</p></div><Link href="/ik/ilanlar" className="flow-back">İlanları yönet <span aria-hidden="true">↗</span></Link></header>
+    <WorkflowSteps steps={[{label:"İlanı seç"},{label:"Adayları incele"},{label:"Karar ver / görüşme planla"}]} current={jobFilter?2:1}/>
+    <details className="flow-secondary"><summary>Genel işe alım özeti</summary><section className="recruiter-metrics" aria-label="Genel işe alım özeti">{metrics.map((metric,index)=><article key={metric.label}><div><span>{metric.label}</span><span aria-hidden="true">{String(index+1).padStart(2,"0")}</span></div><strong>{statsLoading?"…":metric.value===undefined?"—":Math.round(metric.value*10)/10}</strong><p>{metric.detail}</p></article>)}</section>
     <p className="recruiter-scope-note">Genel özet tüm kayıtları kapsar; aşağıdaki filtrelerden etkilenmez.</p>
+    </details>
     {statsError&&<div className="recruiter-error" role="alert"><p>Genel özet alınamadı: {statsError}</p><button onClick={refresh} type="button">Yeniden dene</button></div>}
     {(cohort.start||cohort.end)&&<p className="recruiter-footnote" role="status">Rapor dönemi: {cohort.start||"Başlangıçtan"} — {cohort.end||"Bugüne"}. Başvuru tarihine göre, Türkiye saatiyle filtreleniyor. <button type="button" onClick={clearFilters}>Rapor filtrelerini temizle</button></p>}
     <section className="recruiter-filters" aria-label="Aday arama ve filtreler"><div className="recruiter-search"><label htmlFor="recruiter-query">Aday veya pozisyon ara</label><div><PositionIcon kind="search"/><input id="recruiter-query" type="search" placeholder="Ad, e-posta veya pozisyon" value={query} onChange={event=>setQuery(event.target.value)}/></div></div><div><label htmlFor="recruiter-job">Pozisyon filtresi</label><select id="recruiter-job" value={jobFilter} onChange={event=>{setJobFilter(event.target.value);setSelectedIds([]);}}><option value="">Tüm pozisyonlar</option>{jobs.map(([id,title])=><option key={id} value={id}>{title}</option>)}</select></div><div><label htmlFor="recruiter-stage">Aşama filtresi</label><select id="recruiter-stage" value={stageFilter} onChange={event=>setStageFilter(event.target.value)}><option value="">Tüm aşamalar</option>{STAGES.map(stage=><option key={stage.id} value={stage.id}>{stage.label}</option>)}</select></div><div><label htmlFor="recruiter-sort">Sıralama</label><select id="recruiter-sort" value={sort} onChange={event=>setSort(event.target.value)}><option value="newest">En yeni başvurular</option><option value="score_desc">CV uyumu: yüksekten düşüğe</option><option value="score_asc">CV uyumu: düşükten yükseğe</option><option value="name">Aday adı: A–Z</option></select></div></section>

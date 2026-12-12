@@ -18,7 +18,7 @@ export default function LoginPage() {
     try {
       const session = register ? await api.register(name,email,password) : await api.login(email,password);
       writeSession(session);
-      router.push(session.role === "recruiter" ? "/ik" : "/aday/ozet");
+      router.push(session.role === "recruiter" ? "/ik" : "/aday");
     } catch (err) {setError(err instanceof Error ? err.message : "İşlem tamamlanamadı.");}
     finally {setPending(false);}
   }
