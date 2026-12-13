@@ -1,4 +1,5 @@
 "use client";
+import {Brand} from "@/components/Brand";
 
 import Link from "next/link";
 import {useRouter} from "next/navigation";
@@ -23,7 +24,7 @@ export default function LoginPage() {
     finally {setPending(false);}
   }
   return <main id="main-content" className="auth-layout">
-    <section className="auth-story"><Link href="/" className="wordmark">CvDoJo <span className="brand-caption">YETKİNLİK PLATFORMU</span></Link><div><p className="eyebrow">BİR SONRAKİ ADIMINIZ</p><h1>Deneyimden<br /><em>yetkinliğe.</em></h1><p>Başvurularınızı ve mesleki hazırlığınızı tek bir çalışma alanından yönetin.</p></div><Link href="/" className="text-action">← Ana sayfaya dönün</Link></section>
+    <section className="auth-story"><Brand/><div><p className="eyebrow">BİR SONRAKİ ADIMINIZ</p><h1>Deneyimden<br /><em>yetkinliğe.</em></h1><p>Başvurularınızı ve mesleki hazırlığınızı tek bir çalışma alanından yönetin.</p></div><Link href="/" className="text-action">← Ana sayfaya dönün</Link></section>
     <section className="auth-form-area"><form onSubmit={submit} className="auth-form"><p className="eyebrow">ÇALIŞMA ALANINIZ</p><h2>{register ? "Hesabınızı oluşturun" : "Tekrar hoş geldiniz"}</h2><p className="text-muted mt-3 mb-8 text-sm">{register ? "CV analizi ve mesleki değerlendirmeler için aday hesabınızı oluşturun." : "Devam etmek için hesap bilgilerinizle giriş yapın."}</p>
       {register && <><label htmlFor="name">Ad soyad</label><input id="name" autoComplete="name" value={name} onChange={e=>setName(e.target.value)} minLength={3} maxLength={120} required /></>}
       <label htmlFor="email">E-posta adresi</label><input id="email" type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} maxLength={180} required />

@@ -1,3 +1,4 @@
+import {Brand} from "@/components/Brand";
 import Link from "next/link";
 import {ProcessIcon} from "./ProcessIcon";
 import {IntroductionVideo} from "./IntroductionVideo";
@@ -12,7 +13,7 @@ export default function HomePage() {
   return (
     <div className="portal">
       <header className="portal-header">
-        <Link href="/" className="wordmark" aria-label="CvDoJo ana sayfa"><span className="brand-symbol">C<span>↗</span></span>CvDoJo<span className="brand-caption">YETKİNLİK PLATFORMU</span></Link>
+        <Brand/>
         <nav aria-label="Ana gezinme"><a href="#surec" className="quiet-link">Nasıl çalışır?</a><Link href="/aday" className="quiet-link">Pozisyonlar</Link><Link href="/giris" className="portal-button small">Hesabınıza giriş <span aria-hidden>↗</span></Link></nav>
       </header>
 
@@ -43,7 +44,7 @@ export default function HomePage() {
         </section>
         <section className="recruiter-strip"><div><p className="eyebrow"><ProcessIcon kind="team"/>İNSAN KAYNAKLARI İÇİN</p><h2>Adayları aynı çerçevede değerlendirin.</h2><p>İlanları, CV uyumunu ve değerlendirme sonuçlarını başvuru aşamalarıyla birlikte takip edin.</p></div><Link href="/giris" className="portal-button outline">İK paneline giriş <span aria-hidden>↗</span></Link></section>
       </main>
-      <footer className="portal-footer"><Link href="/" className="wordmark">CvDoJo</Link><p>İşe hazırlık ve yetkinlik değerlendirme platformu</p><span>Analizler karar destek amacı taşır.</span></footer>
+      <footer className="portal-footer"><Brand/><p>İşe hazırlık ve yetkinlik değerlendirme platformu</p><span>Analizler karar destek amacı taşır.</span></footer>
     </div>
   );
 }

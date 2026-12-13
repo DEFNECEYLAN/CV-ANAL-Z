@@ -1,5 +1,7 @@
 "use client";
 import "./recruiter.css";
+import "./recruiter-refinement.css";
+import {Brand} from "@/components/Brand";
 import "@/components/workflow.css";
 
 import Link from "next/link";
@@ -35,11 +37,8 @@ export default function RecruiterLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="recruiter-shell">
-      <aside className="recruiter-sidebar">
-        <Link href="/" className="recruiter-brand">
-          CvDoJo
-        </Link>
-        <p className="recruiter-brand-caption">İNSAN KAYNAKLARI</p><p className="recruiter-identity">{session.name}</p>
+      <header className="recruiter-header">
+        <Brand/>
         <nav aria-label="İK çalışma alanı">
           {links.map((link) => {
             const active = pathname === link.href || link.href !== "/ik" && pathname.startsWith(link.href + "/");
@@ -56,7 +55,7 @@ export default function RecruiterLayout({ children }: { children: React.ReactNod
           })}
           <NotificationBadge href="/ik/bildirimler"/>
         </nav>
-        <details className="recruiter-supplement"><summary>Hesap ve ayarlar</summary><Link href="/ik/ayarlar">Hesap ayarları</Link></details>
+        <div className="recruiter-account"><span className="recruiter-identity">{session.name}</span><details className="recruiter-supplement"><summary>Hesap ve ayarlar</summary><div><Link href="/ik/ayarlar">Hesap ayarları</Link>
         <button
           type="button"
           onClick={async () => {
@@ -68,7 +67,8 @@ export default function RecruiterLayout({ children }: { children: React.ReactNod
         >
           Çıkış
         </button>
-      </aside>
+        </div></details></div>
+      </header>
       <div className="recruiter-shell-content">{children}</div>
     </div>
   );
