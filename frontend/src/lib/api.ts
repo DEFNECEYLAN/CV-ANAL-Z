@@ -5,6 +5,7 @@ import type { NotificationSummary, NotificationPage, NotificationKind, Applicati
 export const API = "/api";
 
 const SESSION_KEY = "irmap_session";
+const pendingReads=new Map<string,Promise<unknown>>();
 
 export function readSession(): Session | null {
   if (typeof window === "undefined") return null;
@@ -18,6 +19,8 @@ export function readSession(): Session | null {
 }
 
 export function writeSession(session: Session | null) {
+  const previous=readSession();
+  if(!session||previous?.email!==session.email||previous?.role!==session.role)pendingReads.clear();
   if (!session) {sessionStorage.removeItem(SESSION_KEY);sessionStorage.removeItem("cvdojo:ik-list");sessionStorage.removeItem("cvdojo:ik-list-scroll");}
   else sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
 }
@@ -26,7 +29,7 @@ export class ApiError extends Error {
   constructor(message:string,public status:number){super(message);this.name="ApiError";}
 }
 
-async function request<T>(path: string, init?: RequestInit, token?: string): Promise<T> {
+async function performRequest<T>(path: string, init?: RequestInit, token?: string): Promise<T> {
   const headers = new Headers(init?.headers);
   void token;
   headers.set("X-CVDoJo-Request", "1");
@@ -51,6 +54,17 @@ async function request<T>(path: string, init?: RequestInit, token?: string): Pro
     throw new ApiError(detail,response.status);
   }
   return response.json() as Promise<T>;
+}
+
+// Reuse only a browser request that is still in flight. Results are never cached.
+function request<T>(path:string,init?:RequestInit,token?:string):Promise<T>{
+  if(init&&!["GET","HEAD"].includes((init.method||"GET").toUpperCase()))pendingReads.clear();
+  if(typeof window==="undefined"||init)return performRequest<T>(path,init,token);
+  const existing=pendingReads.get(path);
+  if(existing)return existing as Promise<T>;
+  const promise=performRequest<T>(path,init,token).finally(()=>{if(pendingReads.get(path)===promise)pendingReads.delete(path);});
+  pendingReads.set(path,promise);
+  return promise;
 }
 
 export const api = {

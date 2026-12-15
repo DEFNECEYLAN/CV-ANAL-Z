@@ -2,6 +2,7 @@
 import "./recruiter.css";
 import "./recruiter-refinement.css";
 import {Brand} from "@/components/Brand";
+import {WorkspaceSession} from "@/components/WorkspaceSession";
 import "@/components/workflow.css";
 
 import Link from "next/link";
@@ -76,7 +77,7 @@ export default function RecruiterLayout({ children }: { children: React.ReactNod
         </div></details></div>
       </header>
       {error&&<p role="alert" className="review-error">{error}</p>}
-      <main id="workspace-main" tabIndex={-1} className="recruiter-shell-content">{children}</main>
+      <main id="workspace-main" tabIndex={-1} className="recruiter-shell-content"><WorkspaceSession session={session}>{children}</WorkspaceSession></main>
     </div>
   );
 }

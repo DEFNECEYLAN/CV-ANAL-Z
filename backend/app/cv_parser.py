@@ -2,8 +2,6 @@ from io import BytesIO
 from zipfile import ZipFile
 from pathlib import Path
 
-from docx import Document
-from pypdf import PdfReader
 
 SECTION_KEYS = (
     ("deneyim", ("deneyim", "iş deneyimi", "is deneyimi", "work experience", "experience", "çalışma")),
@@ -27,12 +25,14 @@ def extract_text(filename: str, payload: bytes) -> str:
             if "word/document.xml" not in archive.namelist():
                 raise ValueError("Geçersiz Word belgesi.")
     if suffix == ".pdf":
+        from pypdf import PdfReader
         reader = PdfReader(BytesIO(payload))
         if len(reader.pages) > 30:
             raise ValueError("CV en fazla 30 sayfa olabilir.")
         pages = [(page.extract_text() or "") for page in reader.pages]
         text = "\n".join(pages)
     elif suffix == ".docx":
+        from docx import Document
         document = Document(BytesIO(payload))
         text = "\n".join(p.text for p in document.paragraphs)
     elif suffix == ".txt":

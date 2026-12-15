@@ -16,8 +16,8 @@ from sqlalchemy.exc import IntegrityError
 from starlette.responses import JSONResponse, StreamingResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 import os
-from sqlalchemy import or_, and_
-from sqlalchemy.orm import Session, joinedload, defer
+from sqlalchemy import or_, and_, func
+from sqlalchemy.orm import Session, joinedload, selectinload, defer
 
 from .cv_parser import extract_text, split_sections
 from .request_limits import RequestBodyLimit
@@ -386,7 +386,8 @@ def list_jobs(db: Session = Depends(get_db)):
 
 @app.get("/recruiter/jobs")
 def recruiter_jobs(_: dict = Depends(require_recruiter), db: Session = Depends(get_db)):
-    return [job_dict(job,len(job.applications)) for job in db.query(Job).order_by(Job.id.desc()).all()]
+    rows=db.query(Job,func.count(Application.id)).outerjoin(Application,Application.job_id==Job.id).group_by(Job.id).order_by(Job.id.desc()).all()
+    return [job_dict(job,count) for job,count in rows]
 
 
 @app.post("/jobs")
@@ -524,7 +525,7 @@ def candidate_application(application_id:int,user:dict=Depends(require_candidate
 def list_applications(_: dict = Depends(require_recruiter), db: Session = Depends(get_db)):
     rows = (
         db.query(Application)
-        .options(joinedload(Application.job))
+        .options(joinedload(Application.job),selectinload(Application.assessments))
         .order_by(Application.score.desc(), Application.id.desc())
         .all()
     )
@@ -725,16 +726,15 @@ async def create_application(
 
 @app.get("/stats")
 def stats(_: dict = Depends(require_recruiter), db: Session = Depends(get_db)):
-    applications = db.query(Application).all()
+    groups=db.query(Application.stage,func.count(Application.id),func.sum(Application.score)).group_by(Application.stage).all()
+    count=sum(number for _,number,_ in groups)
+    average=round(sum(score or 0 for _,_,score in groups)/count,1) if count else 0
     jobs = db.query(Job).filter(Job.status=="published",or_(Job.application_deadline.is_(None),Job.application_deadline>=datetime.now(timezone(timedelta(hours=3))).date())).count()
-    scores = [item.score for item in applications]
-    average = round(sum(scores) / len(scores), 1) if scores else 0
     by_stage = {stage: 0 for stage in STAGES}
-    for item in applications:
-        by_stage[item.stage] = by_stage.get(item.stage, 0) + 1
+    by_stage.update({stage:number for stage,number,_ in groups})
     return {
         "jobs": jobs,
-        "applications": len(applications),
+        "applications": count,
         "average_score": average,
         "advanced": by_stage["on_eleme"] + by_stage["sinav"] + by_stage["mulakat"] + by_stage["teklif"],
         "by_stage": by_stage,

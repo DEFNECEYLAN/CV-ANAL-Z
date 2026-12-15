@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import {useWorkspaceSession} from "@/components/WorkspaceSession";
 import {WorkflowSteps} from "@/components/WorkflowSteps";
 import {NotificationAnchor} from "@/components/NotificationAnchor";
 import {JobFacts} from "@/components/JobFacts";
@@ -14,12 +15,13 @@ import { useSavedJobControls } from "@/components/useSavedJobControls";
 import { JobBasisNotice } from "@/components/JobBasisNotice";
 import { AnalysisExplanation } from "@/components/AnalysisExplanation";
 import { ScoreRing } from "@/components/ScoreRing";
-import { api,ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
 import type { CVDocument, Application, ExamLink, Job, ApplicationDraft, PrivateCVAnalysis } from "@/lib/types";
 
 export default function CandidatePage(){return <Suspense fallback={<p role="status">Pozisyonlar yükleniyor…</p>}><CandidateWorkspace/></Suspense>;}
 
 function CandidateWorkspace() {
+  const session=useWorkspaceSession();
   const params=useSearchParams();const requestedJob=params.get("job");const requestedDraft=params.get("taslak");
   const saved=useSavedJobControls();
   const router = useRouter();
@@ -40,8 +42,8 @@ function CandidateWorkspace() {
   const [examRetry,setExamRetry]=useState(0);
   const detailRef=useRef<HTMLElement>(null);
   const [selected, setSelected] = useState<Job | null>(null);
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [name, setName] = useState(session.name);
+  const email=session.email;
   const [cvSource,setCVSource]=useState("upload");
   const [maxFileBytes,setMaxFileBytes]=useState(5*1024*1024);
   const [documents,setDocuments]=useState<CVDocument[]>([]);
@@ -56,7 +58,6 @@ function CandidateWorkspace() {
   const [exams, setExams] = useState<ExamLink[]>([]);
 
   useEffect(() => {
-    api.me().then(s => {if(!requestedDraft)setName(s.name); setEmail(s.email);}).catch((e:Error) => {if(e instanceof ApiError&&e.status===401)router.replace("/giris");else setError(e.message);});
     api.myCVs().then(library=>{setDocuments(library.items);setMaxFileBytes(library.max_file_bytes??5*1024*1024);}).catch((e:Error)=>setError(e.message));
     let active=true;
     api.jobs().then(rows=>{if(!active)return;setJobs(rows);setJobsError("");if(requestedJob){const selectedJob=rows.find(item=>String(item.id)===requestedJob);setSelected(selectedJob||null);if(selectedJob)setStep(2);if(!selectedJob)setError("Seçtiğiniz ilan şu anda yayında değil. Diğer açık pozisyonları inceleyebilirsiniz.");}}).catch((err:Error)=>{if(active)setJobsError(err.message);}).finally(()=>{if(active)setJobsLoading(false);});
@@ -212,7 +213,6 @@ function CandidateWorkspace() {
                 id="mail"
                 type="email"
                 value={email}
-                onChange={(event) => setEmail(event.target.value)}
                 className="mt-2 w-full rounded-2xl border border-line bg-paper px-4 py-3 outline-none focus:border-pine"
                 required
               />

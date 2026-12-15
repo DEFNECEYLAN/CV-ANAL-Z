@@ -24,8 +24,8 @@ Bu çalışma mevcut özelliklerin kullanımını, hata durumlarını ve arayüz
 
 ## Kontrol kapsamı
 
-- Backend: 92 otomatik test. Yetki, kayıt sahipliği, CV, sınav, görüşme, mesaj, rapor ve geri çekme senaryolarını kapsar.
-- Frontend: 40 tarayıcı senaryosu. Yeni kontroller geçici oturum hatasını, başarısız çıkışı, filtreli dönüşü, tarih yorumlamasını ve kapalı ilan bağlantısını kapsar.
+- Backend: 96 otomatik test. Yetki, kayıt sahipliği, CV, sınav, görüşme, mesaj, rapor, geri çekme ve sorgu sayısı kontrollerini kapsar.
+- Frontend: 46 senaryo. Oturum hatası, başarısız çıkış, filtreli dönüş, tarih yorumlama, ana sayfa, tekrar eden istekler ve gezinme kontrollerini kapsar.
 - Arayüz derlemesi ve kod denetimi; mevcut testlerde 320, 390, 768 ve 1440 piksel genişliklerinde taşma kontrolleri.
 - npm üretim bağımlılıkları ve Python üretim gereksinimleri için bilinen güvenlik açığı denetimi. Bu denetimler tam bir güvenlik değerlendirmesinin yerine geçmez.
 - İşlem senaryoları ayrı test veritabanında çalıştırılır. Canlı kontrol, sayfalar ve API sağlık/yetki yanıtları ile yayımlanan dosyaların doğrulanmasını kapsar.
@@ -43,6 +43,17 @@ Canlı `/api/auth/email-service` kontrolünde gönderim yapılandırması hazır
 - Gecikmeli satır animasyonları kaldırıldı; kısa geçişlerde metin okunabilir durumda kalıyor. Azaltılmış hareket tercihi ve klavyeyle içeriğe geçiş kontrol edildi.
 - Tanıtım videosu korundu. Kullanıcı oynatmadan video isteği yapılmıyor; yükleme hatasındaki yeniden deneme gerçekten yeni istek başlatıyor ve odak oynatıcıya geçiyor.
 - Doğrulama: ana sayfaya özel 3 senaryo ve giriş/başvuru akışlarını kapsayan 2 mevcut senaryo geçti. 320, 390, 768, 1024, 1440 ve 1920 pikselde taşma ve ilk ekrandaki ana buton kontrol edildi. Kod denetimi ve üretim derlemesi geçti.
+
+## Sayfa geçişi performansı
+
+- Ayrı SQLite ölçümünde 200 başvurunun İK liste verisini hazırlayan sorgu sayısı 201'den 2'ye düştü. Oturum denetimi bu ölçümün dışında tutuldu; dönen veri aynı kaldı.
+- İlan başvuru sayıları tek toplu sorguyla alınır. İstatistikler tüm CV metinlerini uygulamaya taşımadan veritabanında toplanır.
+- Aday çalışma alanının doğrulanmış oturum bilgisi alt ekranlarla paylaşılır; kimlik bilgisi için ikinci bir bekleme zinciri kurulmaz. Her korumalı API isteği sunucuda yetki ve oturum denetiminden geçmeye devam eder.
+- Tarayıcıda yalnızca halen devam eden aynı GET isteği birleştirilir. Tamamlanan cevaplar saklanmaz; yazma işlemleri ve hesap değişimleri bekleyen istek eşlemesini temizler. Sunucu tarafında kullanıcılar arasında istek birleştirilmez.
+- Analiz, PDF ve Word kütüphaneleri yalnızca ilgili işlemler sırasında yüklenir. Basit sunucu açılışında yüklenmedikleri test edilir; analiz algoritması değişmez.
+- Aday ve İK gezinmesine yükleme sınırları eklendi; yeni sayfa hazırlanırken menü etkileşimli kalır. Bu görünüm, gerçek veri beklemesinin yerine geçmez.
+- Canlıda yapılan bir HTTP ölçümünde ilk sağlık isteği yaklaşık 1,9 saniye, takip eden istekler yaklaşık 0,45–0,62 saniye sürdü. Ağ/TLS, servis ve veritabanı süreleri birlikte ölçüldü. Geliştirme sunucusundaki ilk sayfa derlemesi ayrıca gecikme yaratabilir.
+- Yerelde, veri yanıtları kontrol edilen bir tarayıcı ölçümünde ilk pozisyon ekranı 5,2 saniyede, sonraki başvuru/profil geçişleri 0,19–0,38 saniyede açıldı. Bu ölçüm canlı veritabanı süresini kapsamaz; ilk derleme ve arayüz açılışını ayırmak için kullanıldı. Gezinme boyunca tek kimlik isteği yapıldı.
 
 ## Sunum akışı
 

@@ -1,8 +1,6 @@
 import re
 import unicodedata
 
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
 
 # Kanonic ad ve CV/ilan metninde aranacak takma adlar.
 SKILL_LEXICON: list[tuple[str, tuple[str, ...]]] = [
@@ -137,6 +135,8 @@ def expand_skills(skills: list[str]) -> set[str]:
 
 
 def _semantic_score(job_text: str, cv_text: str) -> float:
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.metrics.pairwise import cosine_similarity
     documents = [job_text, cv_text]
     try:
         # İki belgede IDF, ortak kelimelerin ağırlığını düşürür. Örtüşmeyi

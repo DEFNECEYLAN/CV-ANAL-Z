@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import {useEffect,useState,type ReactNode} from "react";
+import {useWorkspaceSession} from "@/components/WorkspaceSession";
+import {useCallback,useEffect,useState,type ReactNode} from "react";
 import {useRouter} from "next/navigation";
 import {api,ApiError} from "@/lib/api";
 import {candidateStage} from "@/lib/candidate-status";
@@ -11,7 +12,6 @@ import "./summary.css";
 const loadInterviews=()=>api.interviewAgenda("upcoming");
 const loadApplications=()=>api.myApplications();
 const loadNotifications=()=>api.notifications();
-const loadExams=async()=>{const session=await api.me();return api.examsFor(session.email);};
 
 function useSummaryResource<T>(load:()=>Promise<T>,revision:number){
   const router=useRouter();
@@ -41,6 +41,8 @@ function PanelState({loading,error,onRetry,children}:{loading:boolean;error:stri
 }
 
 export default function CandidateSummary(){
+  const session=useWorkspaceSession();
+  const loadExams=useCallback(()=>api.examsFor(session.email),[session.email]);
   const [revision,setRevision]=useState(0);
   const interviews=useSummaryResource(loadInterviews,revision);
   const exams=useSummaryResource(loadExams,revision);

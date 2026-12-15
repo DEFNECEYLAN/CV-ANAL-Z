@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import {useWorkspaceSession} from "./WorkspaceSession";
 import {useSearchParams,useRouter} from "next/navigation";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {api,ApiError} from "@/lib/api";
@@ -9,8 +10,9 @@ import {AnalysisExplanation} from "./AnalysisExplanation";
 import {ScoreRing} from "./ScoreRing";
 
 export function CVAnalysisWorkspace(){
+ const session=useWorkspaceSession();
  const params=useSearchParams();const router=useRouter();const requested=params.get("cv")||"";const [data,setData]=useState<{documents:CVDocument[];jobs:Job[];session:Session}|null>(null);const [cv,setCV]=useState(requested);const [job,setJob]=useState(params.get("job")||"");const [name,setName]=useState("");const [result,setResult]=useState<PrivateCVAnalysis|null>(null);const [error,setError]=useState("");const [busy,setBusy]=useState<""|"analyze"|"apply">("");const [retry,setRetry]=useState(0);const [applicationId,setApplicationId]=useState<number|null>(null);const lock=useRef(false);
- useEffect(()=>{let active=true;Promise.all([api.myCVs(),api.jobs(),api.me()]).then(([library,jobs,session])=>{if(active){setData({documents:library.items,jobs,session});setName(session.name);setError("");}}).catch((e:Error)=>{if(!active)return;if(e instanceof ApiError&&e.status===401)router.replace("/giris");else setError(e.message);});return()=>{active=false;};},[retry,router]);
+ useEffect(()=>{let active=true;Promise.all([api.myCVs(),api.jobs()]).then(([library,jobs])=>{if(active){setData({documents:library.items,jobs,session});setName(session.name);setError("");}}).catch((e:Error)=>{if(!active)return;if(e instanceof ApiError&&e.status===401)router.replace("/giris");else setError(e.message);});return()=>{active=false;};},[retry,router,session]);
  const document=data?.documents.find(item=>String(item.id)===cv);const position=data?.jobs.find(item=>String(item.id)===job);
  function clear(){setResult(null);setApplicationId(null);setError("");}
  async function analyze(event:FormEvent){event.preventDefault();if(!document||!position||lock.current)return;lock.current=true;setBusy("analyze");clear();try{setResult(await api.analyzeCV(document.id,position.id,position.version));}catch(e){setError(e instanceof Error?e.message:"Analiz tamamlanamadı.");}finally{lock.current=false;setBusy("");}}
