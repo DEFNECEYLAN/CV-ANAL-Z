@@ -18,7 +18,7 @@ export function readSession(): Session | null {
 }
 
 export function writeSession(session: Session | null) {
-  if (!session) sessionStorage.removeItem(SESSION_KEY);
+  if (!session) {sessionStorage.removeItem(SESSION_KEY);sessionStorage.removeItem("cvdojo:ik-list");sessionStorage.removeItem("cvdojo:ik-list-scroll");}
   else sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
 }
 
@@ -44,6 +44,7 @@ async function request<T>(path: string, init?: RequestInit, token?: string): Pro
     try {
       const data = await response.json();
       if (typeof data.detail === "string") detail = data.detail;
+      else if(response.status===422)detail="Gönderilen bilgileri kontrol edin. Zorunlu alanları ve belirtilen uzunluk sınırlarını gözden geçirin.";
     } catch {
       detail = response.statusText || detail;
     }

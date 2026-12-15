@@ -14,7 +14,7 @@ import { useSavedJobControls } from "@/components/useSavedJobControls";
 import { JobBasisNotice } from "@/components/JobBasisNotice";
 import { AnalysisExplanation } from "@/components/AnalysisExplanation";
 import { ScoreRing } from "@/components/ScoreRing";
-import { api } from "@/lib/api";
+import { api,ApiError } from "@/lib/api";
 import type { CVDocument, Application, ExamLink, Job, ApplicationDraft, PrivateCVAnalysis } from "@/lib/types";
 
 export default function CandidatePage(){return <Suspense fallback={<p role="status">Pozisyonlar yükleniyor…</p>}><CandidateWorkspace/></Suspense>;}
@@ -56,7 +56,7 @@ function CandidateWorkspace() {
   const [exams, setExams] = useState<ExamLink[]>([]);
 
   useEffect(() => {
-    api.me().then(s => {if(!requestedDraft)setName(s.name); setEmail(s.email);}).catch(() => router.replace("/giris"));
+    api.me().then(s => {if(!requestedDraft)setName(s.name); setEmail(s.email);}).catch((e:Error) => {if(e instanceof ApiError&&e.status===401)router.replace("/giris");else setError(e.message);});
     api.myCVs().then(library=>{setDocuments(library.items);setMaxFileBytes(library.max_file_bytes??5*1024*1024);}).catch((e:Error)=>setError(e.message));
     let active=true;
     api.jobs().then(rows=>{if(!active)return;setJobs(rows);setJobsError("");if(requestedJob){const selectedJob=rows.find(item=>String(item.id)===requestedJob);setSelected(selectedJob||null);if(selectedJob)setStep(2);if(!selectedJob)setError("Seçtiğiniz ilan şu anda yayında değil. Diğer açık pozisyonları inceleyebilirsiniz.");}}).catch((err:Error)=>{if(active)setJobsError(err.message);}).finally(()=>{if(active)setJobsLoading(false);});
@@ -150,7 +150,7 @@ function CandidateWorkspace() {
     <div className="candidate-positions">
       <NotificationAnchor/>
       <WorkflowSteps steps={[{label:"Pozisyonunu seç"},{label:"CV’ni seç"},{label:"Sonucunu gör"}]} current={step} onSelect={backTo}/>
-      <header className="positions-heading"><div><p className="eyebrow">ADAY ÇALIŞMA ALANI / POZİSYONLAR</p><h1>{step===1?"Size uygun pozisyonu seçin.":step===2?"CV’nizi seçin, uyumunuzu görün.":"Sonucunuz ve sıradaki adımınız."}</h1><p>{step===1?"Hedefinizdeki rolü seçerek başlayın.":step===2?"Analiz başvuru göndermez. Sonucu gördükten sonra karar verebilirsiniz.":"Güçlü yönlerinizi ve gelişim alanlarınızı inceleyin."}</p></div><div className="business-header-actions"><Link href="/aday/taslaklar" className="positions-saved-link">Başvuru taslaklarım ↗</Link><Link href="/aday/kaydedilenler" className="positions-saved-link">Kaydettiğim ilanlar ↗</Link></div></header>
+      <header className="positions-heading"><div><p className="eyebrow">ADAY ÇALIŞMA ALANI / POZİSYONLAR</p><h1>{step===1?"Size uygun pozisyonu seçin.":step===2?"CV’nizi seçin, uyumunuzu görün.":"Sonucunuz ve sıradaki adımınız."}</h1><p>{step===1?"Hedefinizdeki rolü seçerek başlayın.":step===2?"Analiz başvuru göndermez. Sonucu gördükten sonra karar verebilirsiniz.":"CV’nizde eşleşen yetkinlikleri ve gelişim alanlarınızı inceleyin."}</p></div><div className="business-header-actions"><Link href="/aday/taslaklar" className="positions-saved-link">Başvuru taslaklarım ↗</Link><Link href="/aday/kaydedilenler" className="positions-saved-link">Kaydettiğim ilanlar ↗</Link></div></header>
       {step===1&&<div className="positions-toolbar" role="search" aria-label="Pozisyon ara ve filtrele">
         <div className="positions-search"><label htmlFor="position-query">Pozisyon veya yetkinlik</label><div><PositionIcon kind="search"/><input id="position-query" type="search" placeholder="Örn. Backend, Python, İstanbul" value={query} onChange={event=>setQuery(event.target.value)}/></div></div>
         <div><label htmlFor="position-department">Departman</label><select id="position-department" value={department} onChange={event=>setDepartment(event.target.value)}><option value="">Tüm departmanlar</option>{departments.map(value=><option key={value}>{value}</option>)}</select></div>
@@ -184,7 +184,7 @@ function CandidateWorkspace() {
         }
         <div className="positions-detail-column">
         <section id="position-detail" className="positions-detail" ref={detailRef} tabIndex={-1} aria-label="Pozisyon detayları">
-          {step===1&&<div className="positions-detail-empty"><span className="positions-detail-kicker">İLAN DETAYLARI</span><div className="positions-empty-document" aria-hidden="true"><PositionIcon kind="document"/><span/><span/><span/></div><h2>Önce size uygun rolü bulun.</h2><p>Bir ilan seçtiğinizde gereksinimleri ve başvuru seçenekleri burada açılır.</p><ol><li><span>01</span>Pozisyonun koşullarını inceleyin.</li><li><span>02</span>CV’nizi seçin veya yükleyin.</li><li><span>03</span>Sonucu görün, ardından başvurunuza karar verin.</li></ol><Link href="/aday/analiz">Başvurmadan CV analizi <PositionIcon kind="arrow"/></Link></div>}
+          {step===1&&<div className="positions-detail-empty"><span className="positions-detail-kicker">İLAN DETAYLARI</span><div className="positions-empty-document" aria-hidden="true"><PositionIcon kind="document"/><span/><span/><span/></div><h2>Önce size uygun rolü bulun.</h2><p>Bir ilan seçtiğinizde gereksinimleri ve başvuru seçenekleri burada açılır.</p><ol><li><span>01</span>Pozisyonun koşullarını inceleyin.</li><li><span>02</span>CV’nizi seçin veya yükleyin.</li><li><span>03</span>Sonucu görün, ardından başvurunuza karar verin.</li></ol></div>}
           {selected && step===2 && (
             <form onSubmit={analyze} className="positions-application-form">
               <button type="button" className="flow-back" onClick={()=>backTo(1)}>← Pozisyonlara dön</button>
@@ -256,7 +256,7 @@ function CandidateWorkspace() {
               <button
                 type="submit"
                 disabled={busy !== ""||draftLoading}
-                className="mt-6 w-full rounded-full bg-pine py-3 text-white hover:bg-pine-dark disabled:opacity-60"
+                className="flow-primary mt-6 w-full"
               >
                 {busy === "analyze" ? "CV analiz ediliyor…" : "Analiz sonucunu gör"}
               </button>
@@ -266,8 +266,9 @@ function CandidateWorkspace() {
             <button type="button" className="flow-back" disabled={busy!==""} onClick={()=>backTo(2)}>← CV seçimine dön</button>
             <header><ScoreRing score={analysis.score}/><div><p className="eyebrow">CV & POZİSYON EŞLEŞMESİ</p><h2>Analiziniz hazır</h2><p>{analysis.job_basis.title} · {analysis.cv_title}</p></div></header>
             <p className="flow-result-summary">{analysis.summary}</p><p>CV’deki ifadeler esas alınır; beceri düzeyi görüşme ve değerlendirmeyle doğrulanır.</p>
-            <div className="flow-result-skills"><div><h3>Güçlü yönleriniz</h3>{analysis.matched_skills.length?<ul>{analysis.matched_skills.map(skill=><li key={skill}>{skill}</li>)}</ul>:<p>İlan gereksinimleri için metinsel eşleşme bulunamadı.</p>}</div><div><h3>Gelişim alanlarınız</h3>{analysis.missing_skills.length?<ul>{analysis.missing_skills.map(skill=><li key={skill}>{skill}</li>)}</ul>:<p>Aranan gereksinimler için metinsel eşleşme var.</p>}</div></div>
-            {result?<div className="flow-receipt" role="status"><h3>Başvurunuz kaydedildi.</h3><Link href={`/aday/basvurular/${result.id}`}>Kaydedilen başvuruyu takip et ↗</Link></div>:<form className="flow-apply" onSubmit={submit} aria-label="Analiz edilen CV ile başvur"><h3>Bu pozisyon için hazırsanız başvurun.</h3><p>Henüz başvuru gönderilmedi. Onayladığınızda seçtiğiniz CV ve bilgiler İK ekibine iletilir.</p><details className="flow-secondary"><summary>Ad soyad ve ön yazıyı düzenle</summary><label htmlFor="result-name">Ad soyad</label><input id="result-name" required minLength={3} maxLength={160} value={name} onChange={e=>setName(e.target.value)}/><label htmlFor="result-letter">Ön yazı (isteğe bağlı)</label><textarea id="result-letter" rows={3} maxLength={6000} value={coverLetter} onChange={e=>setCoverLetter(e.target.value)}/></details>{error&&<p role="alert" className="review-error">{error}</p>}<button type="submit" className="flow-primary" disabled={busy!==""}>{busy==="apply"?"Gönderiliyor…":"Başvuruyu gönder"} <span aria-hidden>↗</span></button><div className="business-draft-actions"><button type="button" disabled={busy!==""} onClick={()=>void saveDraft()}>Başvuruyu taslak olarak kaydet</button></div>{draftNotice&&<p role="status">{draftNotice}</p>}</form>}
+            <div className="flow-result-skills"><div><h3>CV’nizde eşleşen yetkinlikler</h3>{analysis.matched_skills.length?<ul>{analysis.matched_skills.map(skill=><li key={skill}>{skill}</li>)}</ul>:<p>İlan gereksinimleri için metinsel eşleşme bulunamadı.</p>}</div><div><h3>Geliştirilebilecek alanlar</h3>{analysis.missing_skills.length?<ul>{analysis.missing_skills.map(skill=><li key={skill}>{skill}</li>)}</ul>:<p>Aranan gereksinimler için metinsel eşleşme var.</p>}</div></div>
+            {result?<div className="flow-receipt" role="status"><h3>Başvurunuz kaydedildi.</h3><Link href={`/aday/basvurular/${result.id}`}>Kaydedilen başvuruyu takip et ↗</Link></div>:<form className="flow-apply" onSubmit={submit} aria-label="Analiz edilen CV ile başvur"><h3>Bu pozisyon için hazırsanız başvurun.</h3><p>Henüz başvuru gönderilmedi. Onayladığınızda seçtiğiniz CV ve bilgiler İK ekibine iletilir.</p><details className="flow-secondary"><summary>Ad soyad ve ön yazıyı düzenle</summary><label htmlFor="result-name">Ad soyad</label><input id="result-name" required minLength={3} maxLength={160} value={name} onChange={e=>setName(e.target.value)}/><label htmlFor="result-letter">Ön yazı (isteğe bağlı)</label><textarea id="result-letter" rows={3} maxLength={6000} value={coverLetter} onChange={e=>setCoverLetter(e.target.value)}/></details><button type="submit" className="flow-primary" disabled={busy!==""}>{busy==="apply"?"Gönderiliyor…":"Başvuruyu gönder"} <span aria-hidden>↗</span></button><div className="business-draft-actions"><button type="button" disabled={busy!==""} onClick={()=>void saveDraft()}>Başvuruyu taslak olarak kaydet</button></div>{draftNotice&&<p role="status">{draftNotice}</p>}</form>}
+            {error&&<p role="alert" className="review-error">{error}</p>}
             <details className="flow-secondary"><summary>Hazırlık seçenekleri</summary><p>İsterseniz başvurmadan mesleki değerlendirmenizi yapabilirsiniz.</p><button type="button" className="flow-back" disabled={busy!==""||!selected} onClick={()=>{if(!selected)return;setBusy("exam");setError("");api.startSelfExam(selected.id,name,email).then(paper=>router.push(`/sinav/${paper.id}`)).catch((e:Error)=>{setError(e.message);setBusy("");});}}>{busy==="exam"?"Hazırlanıyor…":"Mesleki değerlendirmeye geç"}</button>{result&&<Link href={`/aday/basvurular/${result.id}#mulakatlar`}>Başvuruma ait görüşmeler ↗</Link>}</details>
             <details className="flow-secondary"><summary>Analizin dayanakları ve ayrıntılar</summary><JobBasisNotice basis={analysis.job_basis}/><AnalysisExplanation report={analysis.explanation}/></details>
           </section>}

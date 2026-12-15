@@ -1,4 +1,5 @@
 "use client";
+import {parseDate} from "@/lib/dates";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {useEffect,useRef,useState,type MouseEvent} from "react";
@@ -7,7 +8,7 @@ import type {NotificationKind,NotificationPage,InboxNotification} from "@/lib/ty
 import {NOTIFICATION_UPDATED} from "./NotificationBadge";
 
 const labels:Record<NotificationKind,string>={message:"Mesaj",stage:"Başvuru aşaması",interview:"Mülakat",withdrawal:"Geri çekme",assessment:"Değerlendirme"};
-function date(value:string){return new Intl.DateTimeFormat("tr-TR",{dateStyle:"long",timeStyle:"short",timeZone:"Europe/Istanbul"}).format(new Date(value));}
+function date(value:string){return new Intl.DateTimeFormat("tr-TR",{dateStyle:"long",timeStyle:"short",timeZone:"Europe/Istanbul"}).format(parseDate(value));}
 
 export function NotificationCenter({audience}:{audience:"candidate"|"recruiter"}){
  const router=useRouter();const [view,setView]=useState<"all"|"unread">("all");const [kind,setKind]=useState<NotificationKind|"all">("all");const [page,setPage]=useState<NotificationPage|null>(null);const [error,setError]=useState("");const [notice,setNotice]=useState("");const [loading,setLoading]=useState(false);const [busy,setBusy]=useState<number|"all"|null>(null);const [retry,setRetry]=useState(0);const lock=useRef(false);

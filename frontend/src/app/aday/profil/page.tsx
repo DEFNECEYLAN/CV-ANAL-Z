@@ -15,6 +15,7 @@ export default function ProfilePage(){
  useEffect(()=>{let active=true;api.myProfile().then(profile=>{if(active){setSaved(profile);setDraft(draftOf(profile));setError("");setDiscard(false);}}).catch((e:Error)=>{if(!active)return;if(e instanceof ApiError&&e.status===401)router.replace("/giris");else setError(e.message);}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[retry,router]);
  useEffect(()=>{if(error)errorBox.current?.scrollIntoView({block:"center"});},[error]);
  const dirty=!!draft&&!!saved&&JSON.stringify(inputOf(draft))!==JSON.stringify(inputOf(draftOf(saved)));
+ useEffect(()=>{if(!dirty)return;function guard(event:BeforeUnloadEvent){event.preventDefault();event.returnValue="";}window.addEventListener("beforeunload",guard);return()=>window.removeEventListener("beforeunload",guard);},[dirty]);
  function reload(){setLoading(true);setNotice("");setRetry(value=>value+1);}
  function field<K extends keyof Draft>(key:K,value:Draft[K]){setDraft(current=>current?{...current,[key]:value}:current);setNotice("");}
  function projectField(index:number,key:string,value:string){if(!draft)return;field("projects",draft.projects.map((item,i)=>i===index?{...item,[key]:value}:item));}

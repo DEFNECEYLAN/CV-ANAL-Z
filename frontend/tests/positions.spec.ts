@@ -63,6 +63,11 @@ test("three-step analysis keeps the CV private until an explicit application is 
   await expect(page.getByRole("heading",{name:"Başvurunuz kaydedildi.",exact:true})).toBeVisible();
   expect(submissions).toBe(1);
   await expect(page.getByRole("button",{name:"Başvuruyu gönder",exact:true})).toHaveCount(0);
+  await page.route("**/api/jobs/101/exam",route=>route.fulfill({status:503,json:{detail:"Değerlendirme şu anda başlatılamıyor."}}));
+  await page.locator("summary").filter({hasText:/^Hazırlık seçenekleri$/}).click();
+  await page.getByRole("button",{name:"Mesleki değerlendirmeye geç",exact:true}).click();
+  await expect(page.getByRole("alert").filter({hasText:"Değerlendirme şu anda başlatılamıyor."})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Başvurunuz kaydedildi.",exact:true})).toBeVisible();
 });
 
 test("exam records remain distinct, prioritize active work and expose all statuses",async({page})=>{

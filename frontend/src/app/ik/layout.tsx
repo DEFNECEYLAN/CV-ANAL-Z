@@ -6,8 +6,8 @@ import "@/components/workflow.css";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { api, writeSession } from "@/lib/api";
+import { useEffect, useRef, useState } from "react";
+import { api, ApiError, writeSession } from "@/lib/api";
 import { NotificationBadge } from "@/components/NotificationBadge";
 import type { Session } from "@/lib/types";
 
@@ -23,25 +23,34 @@ export default function RecruiterLayout({ children }: { children: React.ReactNod
   const pathname = usePathname();
   const [session, setSession] = useState<Session | null>(null);
 
+  const [error,setError]=useState("");
+  const [retry,setRetry]=useState(0);
+  const [leaving,setLeaving]=useState(false);
+  const accountMenu=useRef<HTMLDetailsElement>(null);
+  useEffect(()=>{accountMenu.current?.removeAttribute("open");},[pathname]);
   useEffect(() => {
+    let active=true;
     api.me().then(current => {
-      if (current.role !== "recruiter") {router.replace("/giris"); return;}
+      if(!active)return;
+      if (current.role !== "recruiter") {router.replace("/aday"); return;}
       writeSession(current);
-      setSession(current);
-    }).catch(() => router.replace("/giris"));
-  }, [router]);
+      setSession(current);setError("");
+    }).catch((e:Error) => {if(!active)return;if(e instanceof ApiError&&e.status===401)router.replace("/giris");else setError(e.message);});
+    return()=>{active=false;};
+  }, [router,retry]);
+  async function logout(){if(leaving)return;setLeaving(true);setError("");try{await api.logout();writeSession(null);router.replace("/giris");}catch(e){setError(e instanceof Error?e.message:"Oturum kapatılamadı. Yeniden deneyin.");}finally{setLeaving(false);}}
 
   if (!session) {
-    return <div className="grid min-h-screen place-items-center text-sm text-muted">Oturum kontrol ediliyor…</div>;
+    return <main className="recruiter-shell"><p role={error?"alert":"status"}>{error||"Oturum kontrol ediliyor…"}</p>{error&&<button type="button" className="review-more" onClick={()=>{setError("");setRetry(v=>v+1);}}>Yeniden dene</button>}</main>;
   }
 
   return (
-    <div className="recruiter-shell">
+    <div className="recruiter-shell"><a className="skip-link" href="#workspace-main">İçeriğe geç</a>
       <header className="recruiter-header">
         <Brand/>
         <nav aria-label="İK çalışma alanı">
           {links.map((link) => {
-            const active = pathname === link.href || link.href !== "/ik" && pathname.startsWith(link.href + "/");
+            const active = pathname === link.href || (link.href === "/ik" ? pathname.startsWith("/ik/aday/") || pathname === "/ik/karsilastir" : pathname.startsWith(link.href + "/"));
             return (
               <Link
                 key={link.href}
@@ -55,21 +64,19 @@ export default function RecruiterLayout({ children }: { children: React.ReactNod
           })}
           <NotificationBadge href="/ik/bildirimler"/>
         </nav>
-        <div className="recruiter-account"><span className="recruiter-identity">{session.name}</span><details className="recruiter-supplement"><summary>Hesap ve ayarlar</summary><div><Link href="/ik/ayarlar">Hesap ayarları</Link>
+        <div className="recruiter-account"><span className="recruiter-identity">{session.name}</span><details className="recruiter-supplement" ref={accountMenu}><summary>Hesap ve ayarlar</summary><div><Link href="/ik/ayarlar">Hesap ayarları</Link>
         <button
           type="button"
-          onClick={async () => {
-            await api.logout();
-            writeSession(null);
-            router.push("/");
-          }}
+          onClick={()=>void logout()}
+          disabled={leaving}
           className="recruiter-logout"
         >
-          Çıkış
+          {leaving?"Kapatılıyor…":"Çıkış"}
         </button>
         </div></details></div>
       </header>
-      <div className="recruiter-shell-content">{children}</div>
+      {error&&<p role="alert" className="review-error">{error}</p>}
+      <main id="workspace-main" tabIndex={-1} className="recruiter-shell-content">{children}</main>
     </div>
   );
 }

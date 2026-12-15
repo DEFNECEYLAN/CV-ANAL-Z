@@ -1,4 +1,5 @@
 "use client";
+import {parseDate} from "@/lib/dates";
 import {InterviewAttendance} from "./InterviewAttendance";
 import {CalendarDownload} from "./CalendarDownload";
 
@@ -9,8 +10,8 @@ import type {Interview,InterviewPage,InterviewHistory,InterviewInput} from "@/li
 
 export const interviewPurposes={technical:"Teknik görüşme",hr:"İnsan kaynakları görüşmesi",project:"Proje sunumu"};
 export const interviewKinds={online:"Çevrim içi",onsite:"Yüz yüze",phone:"Telefon"};
-export function interviewDate(value:string){return new Intl.DateTimeFormat("tr-TR",{dateStyle:"long",timeStyle:"short",timeZone:"Europe/Istanbul"}).format(new Date(value));}
-export function interviewDay(value:string){return new Intl.DateTimeFormat("tr-TR",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Europe/Istanbul"}).format(new Date(value));}
+export function interviewDate(value:string){return new Intl.DateTimeFormat("tr-TR",{dateStyle:"long",timeStyle:"short",timeZone:"Europe/Istanbul"}).format(parseDate(value));}
+export function interviewDay(value:string){return new Intl.DateTimeFormat("tr-TR",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Europe/Istanbul"}).format(parseDate(value));}
 function localDate(value:string){const d=new Date(new Date(value).getTime()+3*60*60*1000);return d.toISOString().slice(0,16);}
 
 export function InterviewCard({item,manage,onEdit,onCancel,showApplication=false,candidateResponse=false,workspace=false}:{item:Interview;candidateResponse?:boolean;workspace?:boolean;manage?:boolean;onEdit?:()=>void;onCancel?:()=>void;showApplication?:boolean}){

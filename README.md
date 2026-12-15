@@ -2,6 +2,8 @@
 
 CV analizi, işe hazırlık ve mesleki değerlendirme platformu. Next.js / React arayüzü ve FastAPI / SQLAlchemy API katmanı kullanılır.
 
+Son kullanım düzenlemeleri, doğrulama kapsamı ve dış hizmet gerektiren ayarlar: [Kullanıma hazırlık kontrolü](docs/kullanima-hazirlik.md).
+
 ## Yerel kurulum (PowerShell)
 
 ```powershell

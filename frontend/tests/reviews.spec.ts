@@ -31,6 +31,7 @@ with SessionLocal() as db:
   await expect(panel.getByText("Bu başvuru için henüz görüşme kaydı yok.",{exact:false})).toBeVisible();
   const form=panel.getByRole("form",{name:"Yeni görüşme kaydı"});
   await form.getByLabel("Görüşme notu",{exact:false}).fill("Aday API hata yönetimini somut bir proje üzerinden açıkladı.");
+  await form.locator("summary").filter({hasText:"Yetkinlik puanları ve ek notlar"}).click();
   const technical=form.getByRole("region",{name:"Teknik bilgi",exact:true});await technical.getByLabel("Ölçüt puanı",{exact:true}).selectOption("4");await technical.getByLabel("Somut gözlem ve dayanak",{exact:true}).fill("API hata yönetimini bir proje örneği üzerinden açıkladı.");
   await form.getByLabel("Güçlü yönler",{exact:false}).fill("Servis tasarımı ve hata yönetimi.");
   await form.getByLabel("Doğrulanacak konular",{exact:false}).fill("Docker dağıtım sorumluluğu doğrulanacak.");

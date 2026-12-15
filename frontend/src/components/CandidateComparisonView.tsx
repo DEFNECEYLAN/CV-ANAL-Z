@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import {useRecruiterReturnPath} from "@/components/useRecruiterReturnPath";
 import {useSearchParams} from "next/navigation";
 import {useEffect, useState} from "react";
 import {api} from "@/lib/api";
@@ -25,6 +26,7 @@ function ExamResult({candidate}: {candidate: ComparisonCandidate}) {
 
 export function CandidateComparisonView() {
   const params = useSearchParams();
+  const returnTo=useRecruiterReturnPath();
   const selection = params.get("adaylar") || "";
   const [result, setResult] = useState<{selection: string; data?: CandidateComparison; error?: string} | null>(null);
   const valid = /^\d+(,\d+){1,2}$/.test(selection) && new Set(selection.split(",")).size === selection.split(",").length && selection.split(",").every(id => Number.isSafeInteger(Number(id)) && Number(id) > 0);
@@ -38,9 +40,9 @@ export function CandidateComparisonView() {
   const error = !valid ? "Karşılaştırmak için aday panosundan aynı pozisyona başvuran 2 veya 3 adayı seçin." : current?.error;
   const data = current?.data;
   return <div className="comparison-page">
-    <Link href="/ik" className="text-sm text-muted">← Aday panosuna dön</Link>
+    <Link href={returnTo} className="text-sm text-muted">← Aday panosuna dön</Link>
     <header className="comparison-page-heading"><p className="eyebrow">İNSAN KAYNAKLARI · KARAR DESTEĞİ</p><h1>Aday karşılaştırması</h1><p>{data ? `${data.job.title} · ${data.candidates.length} başvuru` : "Aynı pozisyonun gereksinimlerini yan yana inceleyin."}</p></header>
-    {error ? <div className="comparison-error" role="alert"><p>{error}</p><Link href="/ik" className="text-pine underline underline-offset-4">Seçimi yeniden yapın</Link></div> : !data ? <p role="status" className="text-sm text-muted">Karşılaştırma hazırlanıyor…</p> : <>
+    {error ? <div className="comparison-error" role="alert"><p>{error}</p><Link href={returnTo} className="text-pine underline underline-offset-4">Seçimi yeniden yapın</Link></div> : !data ? <p role="status" className="text-sm text-muted">Karşılaştırma hazırlanıyor…</p> : <>
       <div className="comparison-notice"><strong>Son kararı kanıtlarla birlikte değerlendirin.</strong><p>CV puanları metinsel eşleşmeyi gösterir. Sınav soruları ve kapsamı adaylar arasında farklı olabilir; puanlar tek başına eşdeğer ölçüm veya sıralama sayılmaz. Gereksinimler her başvurunun saklanan ilan koşullarına dayanır. Farklı ilan sürümlerinin gereksinimleri farklı olabilir; puanları bu bağlamda inceleyin.</p></div>
       <p className="comparison-scroll-hint">Dar ekranlarda tabloyu yatay kaydırabilirsiniz. Adaylar seçim sırasıyla gösterilir.</p>
       <div className="comparison-table-scroll" role="region" aria-label="Aday karşılaştırma tablosu" tabIndex={0}>
@@ -61,7 +63,7 @@ export function CandidateComparisonView() {
           </tbody>
         </table>
       </div>
-      <footer className="comparison-footer"><p>Alıntılar CV’den çıkarılan metne dayanır; satırlar PDF sayfa konumu değildir. Aday detayında puanın gerekçelerini ve belgenin tamamını inceleyebilirsiniz.</p><Link href="/ik" className="portal-button small">Seçimi değiştir <span aria-hidden>↗</span></Link></footer>
+      <footer className="comparison-footer"><p>Alıntılar CV’den çıkarılan metne dayanır; satırlar PDF sayfa konumu değildir. Aday detayında puanın gerekçelerini ve belgenin tamamını inceleyebilirsiniz.</p><Link href={returnTo} className="portal-button small">Seçimi değiştir <span aria-hidden>↗</span></Link></footer>
     </>}
   </div>;
 }

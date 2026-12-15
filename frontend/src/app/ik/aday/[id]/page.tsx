@@ -2,6 +2,7 @@
 import "@/components/business-features.css";
 
 import Link from "next/link";
+import {useRecruiterReturnPath} from "@/components/useRecruiterReturnPath";
 import {WorkflowSteps} from "@/components/WorkflowSteps";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -29,11 +30,13 @@ const sectionLabels: Record<string, string> = {
 
 export default function CandidateDetailPage() {
   const params = useParams<{ id: string }>();
+  const returnTo=useRecruiterReturnPath();
+  const [retry,setRetry]=useState(0);
   const [panel,setPanel]=useState<"overview"|"decision"|"communication">("overview");
   useEffect(()=>{function section(){const hash=window.location.hash;setPanel(hash==="#mulakatlar"||hash==="#basvuru-durumu"?"decision":hash==="#mesajlar"||hash==="#geri-cekme"?"communication":"overview");}section();window.addEventListener("hashchange",section);return()=>window.removeEventListener("hashchange",section);},[]);
   function selectPanel(value:"overview"|"decision"|"communication"){
     setPanel(value);
-    window.history.replaceState(window.history.state,"",window.location.pathname+(value==="decision"?"#basvuru-durumu":value==="communication"?"#mesajlar":""));
+    window.history.replaceState(window.history.state,"",window.location.pathname+window.location.search+(value==="decision"?"#basvuru-durumu":value==="communication"?"#mesajlar":""));
   }
   const [moveStage,setMoveStage]=useState<string|null>(null);
   const [historyRevision,setHistoryRevision]=useState(0);
@@ -42,10 +45,10 @@ export default function CandidateDetailPage() {
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
-    const session = readSession();
-    if (!session) return;
-    api.application(session.token, Number(params.id)).then(setItem).catch((err: Error) => setError(err.message));
-  }, [params.id]);
+    let active=true;
+    api.application("", Number(params.id)).then(value=>{if(active){setItem(value);setError("");}}).catch((err: Error) => {if(active)setError(err.message);});
+    return()=>{active=false;};
+  }, [params.id,retry]);
 
   async function createExam() {
     const session = readSession();
@@ -62,15 +65,16 @@ export default function CandidateDetailPage() {
     }
   }
 
-  if (error) return <p className="text-sm text-coral">{error}</p>;
+  if (error&&!item) return <div role="alert" className="candidate-message"><p>{error}</p><button type="button" className="review-more" onClick={()=>{setError("");setRetry(v=>v+1);}}>Yeniden dene</button><Link href={returnTo} className="flow-back">Panele dön</Link></div>;
   if (!item) return <p className="text-sm text-muted">Aday yükleniyor…</p>;
 
   return (
     <div>
+      {error&&<p role="alert" className="review-error">{error}</p>}
       <WorkflowSteps steps={[{label:"İlanı seç",href:`/ik?job_id=${item.job_id}`},{label:"Adayı incele"},{label:"Karar ver / görüşme planla"}]} current={panel==="decision"?3:2}/>
       <NotificationAnchor/>
       {moveStage&&<StageChangeDialog candidate={item} stage={moveStage} onSaved={updated=>{setItem(updated);setMoveStage(null);setHistoryRevision(value=>value+1);}} onCancel={()=>setMoveStage(null)} />}
-      <Link href="/ik" className="text-sm text-muted">
+      <Link href={returnTo} className="flow-back">
         Panele dön
       </Link>
       <div id="basvuru-durumu" className="mt-4 flex flex-wrap items-center justify-between gap-4">
@@ -84,7 +88,7 @@ export default function CandidateDetailPage() {
 
       <nav className="flow-section-tabs" aria-label="Başvuru bölümleri">{([["overview","Aday özeti"],["decision","Karar ve görüşme"],["communication","Mesajlar ve geçmiş"]] as const).map(([id,label])=><button type="button" key={id} aria-pressed={panel===id} aria-controls={`hr-${id}`} onClick={()=>selectPanel(id)}>{label}</button>)}</nav>
 <section id="hr-overview" className="flow-section-content" hidden={panel!=="overview"} aria-label="Aday özeti">      <div className="mt-6 grid gap-4 lg:grid-cols-[220px_1fr]">
-        <article className="flex flex-col items-center rounded-[28px] border border-line bg-card p-5">
+        <article className="flex flex-col items-center rounded-[5px] border border-line bg-card p-5">
           <ScoreRing score={item.score} size={120} />
           <p className="mt-3 text-sm text-muted">Kayıtlı CV uyumu</p>
           {item.exam_score !== null && (
@@ -103,7 +107,7 @@ export default function CandidateDetailPage() {
             </div>
           </dl>
         </article>
-        <article className="rounded-[28px] border border-line bg-card p-5">
+        <article className="rounded-[5px] border border-line bg-card p-5">
           <h2 className="text-lg">Değerlendirme</h2>
           <p className="mt-2 text-sm leading-relaxed">{item.summary}</p>
           <h3 className="mt-5 text-sm text-muted">Bulunan yetkinlikler</h3>
@@ -146,7 +150,7 @@ export default function CandidateDetailPage() {
 <details className="flow-secondary"><summary>Analiz dayanakları, yetkinlik açığı ve CV metni</summary>
       {item.explanation && <AnalysisExplanation report={item.explanation} />}
 
-      <article id="degerlendirme" className="mt-4 rounded-[28px] border border-line bg-card p-5">
+      <article id="degerlendirme" className="mt-4 rounded-[5px] border border-line bg-card p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="text-lg">Yetkinlik açığı</h2>
