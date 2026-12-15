@@ -35,6 +35,15 @@ Bu çalışma mevcut özelliklerin kullanımını, hata durumlarını ve arayüz
 
 Canlı `/api/auth/email-service` kontrolünde gönderim yapılandırması hazır değildir. E-posta doğrulama ve unutulan şifre bağlantılarının gerçek e-postayla gönderilmesi için SMTP sağlayıcısı, gönderen adresi ve gizli sunucu ayarları gereklidir. Arayüz hizmet hazır olmadığında gönderim seçeneğini kapalı tutar ve nedenini gösterir. Şifreler veya servis anahtarları kaynak koduna ve bu belgeye eklenmez.
 
+## Ana sayfa incelemesi
+
+- Anlatılan üç aşama gerçek aday akışıyla eşitlendi: pozisyon, CV, analiz sonucu. Sınav, zorunlu üçüncü adım olarak anlatılmıyor.
+- Sağdaki kart süreci tekrarlamak yerine analizde görülecek bilgileri açıklıyor. Başvuru için ayrıca onay gerektiği belirtiliyor.
+- Üstteki giriş bağlantısı ikincil stilde; ana işlem pozisyon seçimi olarak öne çıkıyor. Mobil başlık düzeni ve bölüm aralıkları toparlandı.
+- Gecikmeli satır animasyonları kaldırıldı; kısa geçişlerde metin okunabilir durumda kalıyor. Azaltılmış hareket tercihi ve klavyeyle içeriğe geçiş kontrol edildi.
+- Tanıtım videosu korundu. Kullanıcı oynatmadan video isteği yapılmıyor; yükleme hatasındaki yeniden deneme gerçekten yeni istek başlatıyor ve odak oynatıcıya geçiyor.
+- Doğrulama: ana sayfaya özel 3 senaryo ve giriş/başvuru akışlarını kapsayan 2 mevcut senaryo geçti. 320, 390, 768, 1024, 1440 ve 1920 pikselde taşma ve ilk ekrandaki ana buton kontrol edildi. Kod denetimi ve üretim derlemesi geçti.
+
 ## Sunum akışı
 
 1. Aday hesabında pozisyon seçin, CV'yi seçin/yükleyin ve analiz sonucunu gösterin. Başvurunun ayrıca onay gerektirdiğini açıklayın.
