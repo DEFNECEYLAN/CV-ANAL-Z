@@ -1,0 +1,27 @@
+.applications-reviewed .flow-resources {margin-bottom:22px;}
+.applications-reviewed .candidate-list-toolbar {align-items:flex-end;justify-content:flex-start;gap:18px;}
+.applications-reviewed .candidate-list-toolbar button {min-height:44px;}
+.applications-list-status {min-height:24px;font-size:12px;color:var(--muted);margin:0 0 14px;line-height:1.8;}
+.applications-reviewed .candidate-application-body {grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);align-items:start;gap:28px;}
+.application-next-step h3 {font-size:14px;font-weight:500;}
+.application-next-step>p {font-size:13px;line-height:1.8;color:var(--muted);margin-top:8px;max-width:620px;}
+.application-next-step .candidate-exam-link {margin-top:14px;}
+.application-saved-score {border-left:1px solid var(--line);padding-left:24px;}
+.applications-reviewed .candidate-score {font-size:25px;}
+.application-score-help {font-size:11px;line-height:1.8;color:var(--muted);margin-top:8px;}
+.applications-reviewed .candidate-application-list h2 {overflow-wrap:anywhere;}
+.applications-reviewed .candidate-empty button {margin-top:20px;}
+.applications-reviewed .candidate-detail-link {min-height:44px;}
+.applications-load-more {margin-top:22px;}
+.application-section-links {display:flex;flex-wrap:wrap;gap:10px 24px;margin:0 0 22px;padding:14px 0;border-bottom:1px solid var(--line);font-size:13px;color:var(--accent);}
+.application-section-links a {display:inline-flex;align-items:center;min-height:40px;text-decoration:underline;text-underline-offset:4px;}
+.candidate-application-detail :is(#basvuru-durumu,#mesajlar,#mulakatlar,#kayitli-analiz) {scroll-margin-top:24px;}
+.candidate-application-detail>.application-withdrawal {margin-top:28px;}
+@media(max-width:700px){
+ .applications-reviewed .candidate-list-toolbar select{min-width:0;font-size:16px;}
+ .applications-reviewed .candidate-list-toolbar{gap:14px;}
+ .applications-reviewed .candidate-application-body{grid-template-columns:minmax(0,1fr);gap:18px;}
+ .application-saved-score{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 14px;border:0;border-top:1px solid var(--line);padding:16px 0 0;}
+ .application-score-help{flex-basis:100%;margin-top:0;}
+ .candidate-application-detail .candidate-analysis-overview{gap:18px;}
+}

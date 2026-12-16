@@ -107,3 +107,19 @@
 .positions-application-form>.flow-secondary{margin-top:18px}
 .positions-application-form .flow-secondary .positions-assessment-button{margin-top:18px}
 .flow-section-content[hidden]{display:none!important}
+.positions-heading h1 {scroll-margin-top:24px;}
+.positions-heading h1:focus {outline:none;}
+.positions-form-fields {border:0;padding:0;margin:0;min-width:0;}
+.positions-form-fields>.flow-secondary {margin-top:18px;}
+.positions-cv-intro {margin:24px 0 16px;border-top:1px solid var(--line);padding-top:20px;}
+.positions-cv-intro h3 {font-size:17px;font-weight:500;}
+.positions-cv-intro p {font-size:13px;line-height:1.8;color:var(--muted);margin-top:8px;}
+.positions-cv-selection {font-size:12px;line-height:1.8;margin-top:12px;overflow-wrap:anywhere;}
+.positions-analysis-status {font-size:12px;line-height:1.8;color:var(--muted);margin-top:12px;}
+.positions-library-error,.positions-flow-error {margin-top:16px;padding:12px 14px;background:var(--danger-soft);border-left:3px solid var(--danger);font-size:13px;line-height:1.8;color:var(--danger);}
+.positions-library-error button {margin-top:10px;color:var(--accent);min-height:44px;text-decoration:underline;text-underline-offset:3px;}
+.positions-result-guidance {border-top:1px solid var(--line);padding-top:20px;margin-top:22px;}
+.positions-result-guidance h3 {font-size:14px;font-weight:500;}
+.flow-result .positions-score-label {font-size:14px;color:var(--ink);font-weight:500;}
+.candidate-positions button:disabled {cursor:wait;}
+@media(max-width:650px){.positions-form-fields :is(select,input:not([type="file"]),textarea),.flow-apply :is(input,textarea){font-size:16px;}.positions-detail-empty{display:none;}.flow-result>header{flex-direction:row;gap:14px;}.flow-result>header .eyebrow{font-size:9px;letter-spacing:1px;}.flow-result h2{font-size:23px;}}

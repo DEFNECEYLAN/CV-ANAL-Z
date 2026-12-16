@@ -55,6 +55,37 @@ Canlı `/api/auth/email-service` kontrolünde gönderim yapılandırması hazır
 - Canlıda yapılan bir HTTP ölçümünde ilk sağlık isteği yaklaşık 1,9 saniye, takip eden istekler yaklaşık 0,45–0,62 saniye sürdü. Ağ/TLS, servis ve veritabanı süreleri birlikte ölçüldü. Geliştirme sunucusundaki ilk sayfa derlemesi ayrıca gecikme yaratabilir.
 - Yerelde, veri yanıtları kontrol edilen bir tarayıcı ölçümünde ilk pozisyon ekranı 5,2 saniyede, sonraki başvuru/profil geçişleri 0,19–0,38 saniyede açıldı. Bu ölçüm canlı veritabanı süresini kapsamaz; ilk derleme ve arayüz açılışını ayırmak için kullanıldı. Gezinme boyunca tek kimlik isteği yapıldı.
 
+## Giriş ve kayıt incelemesi
+
+- Mevcut masaüstü tasarımı korunur; mobilde tanıtım metni yerine marka ve ana sayfaya dönüş görünür. Form, sayfanın başında açılır.
+- Giriş ekranı aday ve İK hesapları için ortaktır. Yeni kayıt yalnızca aday hesabı oluşturur; İK hesabının kurum yöneticisi tarafından tanımlandığı açıklanır.
+- Şifre varsayılan olarak gizlidir; göster/gizle kontrolü ve şifre yöneticisi için otomatik doldurma bilgileri bulunur. Kayıt şifresi en az 12 karakterdir.
+- Eksik veya geçersiz alanların yanında Türkçe açıklama gösterilir; odak ilk hatalı alana geçer. Sunucu hatasında bilgiler korunur ve tekrar denenebilir.
+- İstek sırasında alanlar ve kayıt/giriş geçişi kilitlenir; yinelenen gönderim engellenir. Sayfadan ayrıldıktan sonra gelen cevap yönlendirme başlatmaz. Başarılı işlemde aday veya İK çalışma alanına geçilir.
+- Ad ve e-posta alanlarının kenar boşlukları temizlenir; şifre aynen gönderilir. Sunucudaki kimlik doğrulama ve oturum güvenliği kuralları korunur.
+- E-posta ile şifre sıfırlamanın gerçek gönderimi için yukarıdaki SMTP yapılandırması halen gereklidir.
+- Doğrulama: 4 yeni giriş/kayıt kullanılabilirlik senaryosu dahil 50 tarayıcı testi geçti. 320, 390, 768 ve 1440 pikselde taşma kontrol edildi. Kod denetimi ve üretim derlemesi geçti; testler ayrı SQLite veritabanında çalıştırıldı.
+
+## Adayın pozisyon, CV ve analiz akışı incelemesi
+
+- Üç aşama korunur. İlan seçiminden sonra CV alanı ve analiz butonu önceliklidir; ön yazı, taslak ve hazırlık seçenekleri ana işlemin altında açılır. Taslak/kayıtlı ilan kısayolları ilk aşamada görünür.
+- Aşama değişince odak ve görünüm yeni aşamanın başlığına alınır. Mobilde ilan listesinin ardından aynı yönergeleri tekrarlayan büyük yardımcı kart gizlenir.
+- Seçilen dosyanın adı ve boyutu gösterilir. Desteklenmeyen uzantı, boş dosya ve boyut sınırı hataları sunucuya yüklemeden açıklanır. Sunucudaki dosya içerik denetimleri korunur.
+- Kayıtlı CV alanının yükleme, boş liste ve hata durumları ayrıdır. Liste yüklenemediğinde sayfadan ayrılmadan yeniden denenebilir; yeni dosya yükleme seçeneği kullanılabilir.
+- İşlem sürerken form alanları kilitlenir. Analiz, taslak ve başvuru gönderimlerinde eşzamanlı tekrar gönderim engellenir. Analiz isteği başarısız olursa yüklenen CV korunarak yeniden denenebilir.
+- Sonuçta puanın 100 üzerinden metinsel eşleşmeyi gösterdiği açıklanır. Eşleşmeyen yetkinlikler adayın sahip olmadığı beceriler olarak sunulmaz; CV’de kanıt bulunamadığı belirtilir. CV’yi geliştirmek ve tekrar analiz etmek için kısa yönlendirme bulunur.
+- Analiz sırasında başvuru gönderilmez. Sonuç ekranındaki ayrı gönderim işlemi ve başvuru sonrası takip bağlantısı korunur.
+- Doğrulama: pozisyon akışına ait 7 senaryo dahil 53 tarayıcı testi geçti. 320, 390, 768 ve 1440 pikselde analiz sonucu taşma kontrolü yapıldı; mobil CV seçimi görsel olarak incelendi. Kod denetimi ve üretim derlemesi geçti.
+
+## Başvurularım incelemesi
+
+- Liste kartlarında başvurunun güncel aşaması ve o aşamada izlenebilecek adım öne çıkar. Kaydedilen CV puanı ikincil bilgi olarak, metinsel eşleşme açıklamasıyla gösterilir.
+- Başvuru bulunmaması ve seçilen filtrede sonuç bulunmaması ayrı açıklanır. Boş filtre tek işlemle kaldırılabilir; gösterilen kayıt sayısı toplam başvuru sayısı olarak sunulmaz.
+- Yenileme hatası mevcut listeyi silmez; güncel olmayabileceği belirtilir. Yeniden deneme ilk sayfayı yükler. Önceki başvuruları yüklemenin hatası ayrı tutulur; filtre değiştirilince eski isteğin hatası yeni listeye taşınmaz.
+- Detay ekranında durum, mesajlar, görüşmeler ve CV analizi için bölüm bağlantıları bulunur. Geri çekme bölümü, mevcut durum ve değerlendirmelerin ardından gösterilir; onay ve gerekçe süreci korunur.
+- İptal edilen değerlendirmenin gerekçesi, başvuru gerçekten geri çekilmediyse geri çekmeye bağlanmaz.
+- Kod denetimi ve üretim derlemesi geçti. Genel tarayıcı çalıştırmasında 54 senaryo geçti; yeni testlerdeki iki alan seçicisi düzeltilerek Başvurularım için 3 senaryo ayrıca tekrar çalıştırıldı. 320, 390, 768 ve 1440 pikselde liste taşması kontrol edilir.
+
 ## Sunum akışı
 
 1. Aday hesabında pozisyon seçin, CV'yi seçin/yükleyin ve analiz sonucunu gösterin. Başvurunun ayrıca onay gerektirdiğini açıklayın.
