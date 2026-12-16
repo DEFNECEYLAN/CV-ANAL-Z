@@ -71,10 +71,10 @@ function CandidateWorkspace() {
   useEffect(()=>{
     if(previousStep.current===step)return;
     previousStep.current=step;
-    const frame=requestAnimationFrame(()=>{headingRef.current?.focus({preventScroll:true});headingRef.current?.scrollIntoView({block:"start",behavior:"instant"});});
+    const frame=requestAnimationFrame(()=>{if(errorRef.current){errorRef.current.focus();return;}headingRef.current?.focus({preventScroll:true});headingRef.current?.scrollIntoView({block:"start",behavior:"instant"});});
     return()=>cancelAnimationFrame(frame);
   },[step]);
-  useEffect(()=>{if(error)errorRef.current?.focus();},[error]);
+  useEffect(()=>{if(!error)return;const frame=requestAnimationFrame(()=>errorRef.current?.focus());return()=>cancelAnimationFrame(frame);},[error]);
   function retryLibrary(){setLibraryLoading(true);setLibraryError("");setLibraryRetry(value=>value+1);}
   function fileProblem(candidate:File){
     if(!/\.(pdf|docx|txt)$/i.test(candidate.name))return "PDF, DOCX veya TXT biçiminde bir CV seçin.";
