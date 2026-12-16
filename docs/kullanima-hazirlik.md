@@ -86,6 +86,17 @@ Canlı `/api/auth/email-service` kontrolünde gönderim yapılandırması hazır
 - İptal edilen değerlendirmenin gerekçesi, başvuru gerçekten geri çekilmediyse geri çekmeye bağlanmaz.
 - Kod denetimi ve üretim derlemesi geçti. Genel tarayıcı çalıştırmasında 54 senaryo geçti; yeni testlerdeki iki alan seçicisi düzeltilerek Başvurularım için 3 senaryo ayrıca tekrar çalıştırıldı. 320, 390, 768 ve 1440 pikselde liste taşması kontrol edilir.
 
+## Kalan dört arayüz alanının incelemesi
+
+- İK panosunda seçili ilana göre sıradaki işlem açıklanır. Karşılaştırma seçimi korunur; boş seçim alanı daha az yer kaplar. İlan kartları taslak/yayında/kapalı durumuna göre sonraki adımı açıklar ve ilgili başvurulara doğrudan bağlantı verir. Boş filtre için tüm ilanları gösterme işlemi bulunur.
+- Profilin üstünden mevcut form kaydedilebilir; mesleki özet, projeler, sertifikalar, diller ve paylaşım bölümüne klavyeyle kullanılabilen bağlantılar vardır. Sunucu hatasında odak hata mesajına geçer. Kaydedilen profili önizleme ve kaydedilmemiş değişiklikleri bırakma kuralları korunur.
+- CV kütüphanesinde yükleme, hata ve hazır durumları ayrıdır. Dosya biçimi, boş dosya ve boyut sınırı yüklemeden kontrol edilir. Yükleme/adlandırma/silme sunucuda tamamlanıp listeyi yenileme başarısız olursa işlem başarılı olarak belirtilir; listeden bilinen sonuç gösterilir ve yalnızca liste yeniden yüklenir.
+- Bildirimlerde eski kayıtları yükleme hatası ana liste hatasından ayrıdır; yeniden deneme doğru sayfayı yükler. Boş filtre temizlenebilir, liste güncellenirken durum açıklanır. Okunma kayıtları ile mesaj okundu bilgisi ayrı kalır.
+- Mülakat listesinde yenileme, yükleme ve eski kayıtları yeniden yükleme seçenekleri bulunur. Boş görünüm açıklaması yaklaşan/geçmiş/iptal edilmiş seçimine göre değişir. Mevcut katılım yanıtı ve takvim işlemleri korunur.
+- Rapor filtreleri düzenlenip uygulanmadığında eski raporun CSV/PDF olarak indirilmesi engellenir ve gösterilen raporun önceki seçime ait olduğu açıklanır. Geçersiz tarih aralığı mevcut raporu silmez; hata alanına odaklanılır.
+- Ortak arayüzde dar ekranlarda yazı boyutu, işlem hedefleri, uzun metinlerin satır kırılması ve azaltılmış hareket tercihi düzenlendi. İK aşama penceresinin klavyeyle kapatılması ve kayıt yapmadan iptali kontrol edilir. Hiçbir yeni iş modülü veya veritabanı değişikliği eklenmedi.
+- Doğrulama: 64 tarayıcı senaryosu geçti. Son buton stili düzenlemesinden sonra ilgili 8 senaryo yeniden geçti. Kod denetimi ve üretim derlemesi başarılı. Sekiz aday/İK sayfası 320, 390, 768 ve 1440 pikselde taşma açısından kontrol edildi; mobil ekran görüntüleri incelendi. İşlem testleri ayrı test veritabanında çalıştırıldı.
+
 ## Sunum akışı
 
 1. Aday hesabında pozisyon seçin, CV'yi seçin/yükleyin ve analiz sonucunu gösterin. Başvurunun ayrıca onay gerektirdiğini açıklayın.

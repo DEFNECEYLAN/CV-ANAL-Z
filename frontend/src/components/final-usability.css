@@ -1,0 +1,49 @@
+/* Final usability adjustments shared by the existing workspaces. */
+.profile-section-links {display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;padding:12px 0;margin:0 0 24px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
+.profile-section-links a {display:inline-flex;align-items:center;min-height:44px;font-size:13px;color:var(--accent);text-decoration:underline;text-underline-offset:4px;}
+.profile-section-links span {font-size:12px;color:var(--muted);margin-left:auto;}
+.profile-page .profile-heading-actions .profile-quick-save {background:var(--accent);border-color:var(--accent);color:white;min-height:44px;}
+.profile-page :is(.profile-form-section,.profile-sharing) {scroll-margin-top:24px;}
+.profile-page :is(input,textarea,select):disabled,.cv-library-page :is(input,textarea,select):disabled {cursor:wait;opacity:.65;}
+.cv-library-page .cv-document-list>article {overflow-wrap:anywhere;}
+.cv-library-page .cv-inline-form input {font-size:16px;}
+.cv-library-page .cv-document-actions {align-items:center;gap:10px 18px;}
+.cv-library-page .cv-document-actions :is(a,button) {min-height:44px;display:inline-flex;align-items:center;}
+.cv-library-page .cv-document-actions a:first-child {font-weight:500;}
+.workspace-update-status,.report-pending-filters {font-size:13px;line-height:1.8;color:var(--muted);margin:16px 0;}
+.recruiter-report .report-pending-filters {border-left:3px solid var(--accent);background:var(--accent-tint);padding:12px 16px;}
+.recruiter-workspace .recruiter-current-task,.recruiter-current-task {font-size:13px;line-height:1.8;color:var(--muted);margin:-8px 0 22px;max-width:760px;}
+.recruiter-comparison:not([data-has-selection="true"]) {padding-top:16px;padding-bottom:16px;}
+.job-workflow .job-next-step {font-size:12px;line-height:1.8;color:var(--muted);border-top:1px solid var(--line);padding-top:14px;margin-top:16px;}
+.notification-center .notification-toolbar>button,.interview-agenda .interview-agenda-toolbar>button {min-height:44px;}
+.notification-center .notification-content {min-width:0;overflow-wrap:anywhere;}
+.notification-center .notification-content footer {align-items:center;}
+.notification-center .notification-content footer :is(a,button) {min-height:44px;display:inline-flex;align-items:center;}
+.interview-agenda .interview-agenda-toolbar {display:flex;align-items:center;flex-wrap:wrap;gap:12px 18px;}
+.interview-agenda .interview-agenda-toolbar label {margin:0;}
+.interview-agenda .interview-agenda-toolbar button {margin-left:auto;}
+:is(.candidate-shell,.recruiter-shell) :is(input,select,textarea) {max-width:100%;min-width:0;}
+:is(.candidate-shell,.recruiter-shell) :is(.candidate-message,.review-error,.business-error) {overflow-wrap:anywhere;}
+@media(max-width:700px){
+ :is(.candidate-shell,.recruiter-shell) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),select,textarea) {font-size:16px;}
+ .profile-page .profile-heading-actions {width:100%;display:flex;flex-wrap:wrap;gap:10px;}
+ .profile-page .profile-heading-actions button {min-height:44px;max-width:100%;white-space:normal;}
+ .profile-page .profile-heading-actions .profile-quick-save {flex-basis:100%;justify-content:center;}
+ .profile-section-links {gap:4px 18px;}
+ .profile-section-links span {flex-basis:100%;margin-left:0;padding:8px 0;}
+ .profile-page .profile-item-editor header {flex-wrap:wrap;gap:10px;}
+ .cv-library-page .cv-upload-form {padding:20px;}
+ .notification-center .notification-toolbar {gap:12px;}
+ .notification-center .notification-toolbar>button {text-align:left;max-width:100%;white-space:normal;}
+ .interview-agenda .interview-agenda-toolbar select {width:100%;}
+ .interview-agenda .interview-agenda-toolbar button {margin-left:0;}
+ .recruiter-report .report-exports {flex-wrap:wrap;}
+ .recruiter-report .report-exports button {min-height:44px;}
+ .recruiter-report .report-job-list article header {flex-wrap:wrap;gap:14px;}
+ .job-workflow .job-record-actions {flex-wrap:wrap;gap:10px 18px;}
+ .job-workflow .job-record-actions :is(a,button) {min-height:44px;display:inline-flex;align-items:center;}
+}
+@media(prefers-reduced-motion:reduce){
+ html {scroll-behavior:auto!important;}
+ :is(.candidate-shell,.recruiter-shell) * {animation:none!important;transition:none!important;scroll-behavior:auto!important;}
+}

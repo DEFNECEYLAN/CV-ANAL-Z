@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import {useEffect,useState,type FormEvent} from "react";
+import {useEffect,useRef,useState,type FormEvent} from "react";
 import {api} from "@/lib/api";
 import {stageLabel,type Job,type RecruiterReport} from "@/lib/types";
 import "@/components/business-features.css";
@@ -22,6 +22,10 @@ export default function Reports(){
   const [report,setReport]=useState<RecruiterReport|null>(null);
   const [error,setError]=useState("");
   const [loading,setLoading]=useState(true);
+  const [filterError,setFilterError]=useState("");
+  const filterErrorRef=useRef<HTMLParagraphElement>(null);
+  const filtersDirty=JSON.stringify(filters)!==JSON.stringify(applied);
+  useEffect(()=>{if(!filterError)return;const frame=requestAnimationFrame(()=>filterErrorRef.current?.focus());return()=>cancelAnimationFrame(frame);},[filterError]);
   useEffect(()=>{let active=true;api.recruiterJobs().then(value=>{if(active){setJobs(value);setJobsError(false);}}).catch(()=>{if(active)setJobsError(true);});return()=>{active=false;};},[revision]);
   useEffect(()=>{
     let active=true;
@@ -30,11 +34,12 @@ export default function Reports(){
       .finally(()=>{if(active)setLoading(false);});
     return()=>{active=false;};
   },[applied,revision]);
-  function load(value:typeof initial){setLoading(true);setError("");setFilters(value);setApplied({...value});setRevision(v=>v+1);}
-  function apply(event:FormEvent){event.preventDefault();if(filters.start&&filters.end&&filters.start>filters.end){setError("Başlangıç tarihi bitişten sonra olamaz.");return;}load(filters);}
+  function load(value:typeof initial){setLoading(true);setError("");setFilterError("");setFilters(value);setApplied({...value});setRevision(v=>v+1);}
+  function apply(event:FormEvent){event.preventDefault();if(filters.start&&filters.end&&filters.start>filters.end){setFilterError("Başlangıç tarihi bitişten sonra olamaz.");return;}load(filters);}
   function lastMonth(){const end=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul"}).format(new Date());const start=new Date(end+"T12:00:00Z");start.setUTCDate(start.getUTCDate()-29);load({...filters,start:start.toISOString().slice(0,10),end});}
   function boardLink(stage="",job=applied.job_id){const query=new URLSearchParams();if(stage)query.set("stage",stage);if(job)query.set("job_id",job);if(report?.start)query.set("start",report.start);if(report?.end)query.set("end",report.end);return "/ik"+(query.size?"?"+query.toString():"");}
   const ready=!!report&&!loading&&!error;
+  const canExport=ready&&!filtersDirty&&!filterError;
   const position=applied.job_id?(jobs.find(job=>String(job.id)===applied.job_id)?.title||report?.jobs[0]?.title||"Seçilen pozisyon"):"Tüm pozisyonlar";
   const period=report?.start||report?.end?`${report.start?dateLabel(report.start):"Başlangıçtan"} — ${report.end?dateLabel(report.end):"Bugüne"}`:"Tüm başvuru tarihleri";
   const active=report?.stages.filter(stage=>activeStages.includes(stage.stage))??[];
@@ -42,7 +47,7 @@ export default function Reports(){
   const currentCount=active.reduce((sum,stage)=>sum+stage.count,0);
   const interviews=report?.stages.find(stage=>stage.stage==="mulakat")?.count??0;
   function download(){
-    if(!report||!ready)return;
+    if(!report||!canExport)return;
     const rows:(string|number)[][]=[
       ["CvDoJo · İşe alım raporu"],["Başvuru dönemi",period],["Başlangıç tarihi",report.start??"Belirtilmedi"],["Bitiş tarihi",report.end??"Belirtilmedi"],["Pozisyon filtresi",position],["Hazırlanma tarihi (Türkiye)",dateLabel(report.generated_at)],
       [],["Özet","Başvuru sayısı"],["Toplam başvuru",report.total_applications],["Süreçte",currentCount],["Mülakat aşamasında",interviews],["Teklif",report.outcomes.offers],["Olumsuz",report.outcomes.rejected],["Geri çekilen",report.outcomes.withdrawn],
@@ -56,7 +61,7 @@ export default function Reports(){
     const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`ise-alim-raporu-${report.start??"tum"}-${report.end??"tarihler"}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   return <div className="business-page recruiter-report">
-    <header className="report-heading"><div><p className="eyebrow">İNSAN KAYNAKLARI / RAPORLAR</p><h1>İşe alımın genel görünümü</h1><p>Başvuru yoğunluğunu görün, bekleyen süreçleri inceleyin.</p></div><div className="report-exports no-print"><button type="button" disabled={!ready} onClick={download} title="Excel ve diğer tablo uygulamalarında açılabilir">CSV indir</button><button type="button" disabled={!ready} onClick={()=>window.print()} title="Yazdır penceresinde PDF olarak kaydedebilirsiniz">PDF / Yazdır <span aria-hidden>↗</span></button></div></header>
+    <header className="report-heading"><div><p className="eyebrow">İNSAN KAYNAKLARI / RAPORLAR</p><h1>İşe alımın genel görünümü</h1><p>Başvuru yoğunluğunu görün, bekleyen süreçleri inceleyin.</p></div><div className="report-exports no-print"><button type="button" disabled={!canExport} onClick={download} title="Excel ve diğer tablo uygulamalarında açılabilir">CSV indir</button><button type="button" disabled={!canExport} onClick={()=>window.print()} title="Yazdır penceresinde PDF olarak kaydedebilirsiniz">PDF / Yazdır <span aria-hidden>↗</span></button></div></header>
     <form className="business-toolbar report-filters no-print" onSubmit={apply} aria-label="Rapor filtreleri">
       <div><label htmlFor="report-start">Başvuru başlangıç tarihi</label><input id="report-start" type="date" value={filters.start} onChange={e=>setFilters({...filters,start:e.target.value})}/></div>
       <div><label htmlFor="report-end">Başvuru bitiş tarihi</label><input id="report-end" type="date" value={filters.end} onChange={e=>setFilters({...filters,end:e.target.value})}/></div>
@@ -64,6 +69,8 @@ export default function Reports(){
       <button className="portal-button small" type="submit" disabled={loading}>{loading?"Hazırlanıyor…":"Raporu getir"}</button>
       <div className="report-shortcuts"><button type="button" disabled={loading} onClick={lastMonth}>Son 30 gün</button><button type="button" disabled={loading} onClick={()=>load(initial)}>Filtreleri temizle</button></div>
     </form>
+    {filterError&&<p ref={filterErrorRef} tabIndex={-1} role="alert" className="business-error no-print">{filterError}</p>}
+    {filtersDirty&&<p role="status" className="report-pending-filters no-print">Filtreler değişti. Seçiminizi uygulamak ve indirmek için “Raporu getir” düğmesine basın. Aşağıdaki bilgiler son getirilen rapora aittir.</p>}
     {jobsError&&<p role="status" className="business-report-note no-print">Pozisyon seçenekleri yüklenemedi. Raporu yeniden getirmeyi deneyin.</p>}
     {error&&<div role="alert" className="business-error no-print">{error} <button type="button" onClick={()=>load(applied)}>Yeniden dene</button></div>}
     {loading&&<div className="report-loading no-print" role="status">Başvuru ve süreç kayıtları hazırlanıyor…</div>}
