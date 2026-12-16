@@ -11,6 +11,8 @@ from collections import OrderedDict
 from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, Request, Response, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
 from pydantic import BaseModel, EmailStr, Field, StrictInt, ConfigDict, model_validator, field_validator
 from sqlalchemy.exc import IntegrityError
 from starlette.responses import JSONResponse, StreamingResponse
@@ -111,13 +113,29 @@ async def security_headers(request: Request, call_next):
     response.headers["Cache-Control"] = "no-store"
     return response
 
+@app.exception_handler(RequestValidationError)
+async def account_validation_error(request: Request, error: RequestValidationError):
+    if request.url.path in {"/auth/register", "/auth/login", "/account/password", "/auth/password/reset"}:
+        return JSONResponse(status_code=422, content={"detail": [
+            {key: item[key] for key in ("loc", "msg", "type") if key in item}
+            for item in error.errors()
+        ]})
+    return await request_validation_exception_handler(request, error)
+
 class LoginBody(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
 
+from .password_policy import validate_new_password
+
 class RegisterBody(LoginBody):
     name: str = Field(min_length=3, max_length=120)
     password: str = Field(min_length=12, max_length=128)
+
+    @field_validator("password")
+    @classmethod
+    def password_policy(cls, value: str) -> str:
+        return validate_new_password(value)
 
 
 class JobBody(BaseModel):

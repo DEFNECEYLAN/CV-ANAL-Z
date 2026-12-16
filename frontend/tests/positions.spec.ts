@@ -46,7 +46,7 @@ test("three-step analysis keeps the CV private until an explicit application is 
   await page.route("**/api/candidate/cvs/7/analyze",route=>route.fulfill({json:analysis}));
   await page.route("**/api/applications",route=>{submissions++;return route.fulfill({json:{id:71}});});
   await page.goto("/aday");
-  await expect(page.getByRole("navigation",{name:"Aday çalışma alanı",exact:true}).getByRole("link")).toHaveCount(3);
+  await expect(page.getByRole("navigation",{name:"Aday çalışma alanı",exact:true}).getByRole("link")).toHaveCount(4);
   await page.setViewportSize({width:1440,height:1000});await page.screenshot({path:"../work/flow-step-1.png",fullPage:true});
   await page.getByRole("button",{name:/Backend Geliştirici/}).click();
   await expect(page.locator('.workflow-steps [aria-current="step"]')).toContainText("CV’ni seç");

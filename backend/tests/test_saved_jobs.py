@@ -117,11 +117,11 @@ def test_concurrent_saved_jobs_are_unique_and_cannot_exceed_quota(tmp_path,monke
     app.dependency_overrides[get_db]=override;_buckets.clear();monkeypatch.setattr("app.saved_jobs.MAX_ITEMS",1)
     try:
         with factory() as db:
-            db.add(User(name="Parallel Candidate",email="parallel-saved@example.com",role="candidate",password_hash=hash_password("Concurrent-Saved-Password!")))
+            db.add(User(name="Parallel Candidate",email="parallel-saved@example.com",role="candidate",password_hash=hash_password("Concurrent-Saved-Password!7")))
             jobs=[Job(title=f"Backend Role {i}",department="Engineering",level="Junior",description="Python backend services",skills_json='["Python"]',status="published") for i in range(2)]
             db.add_all(jobs);db.commit();ids=[item.id for item in jobs]
         with TestClient(app,headers={"X-CVDoJo-Request":"1"}) as first,TestClient(app,headers={"X-CVDoJo-Request":"1"}) as second:
-            for client in (first,second):assert client.post("/auth/login",json={"email":"parallel-saved@example.com","password":"Concurrent-Saved-Password!"}).status_code==200
+            for client in (first,second):assert client.post("/auth/login",json={"email":"parallel-saved@example.com","password":"Concurrent-Saved-Password!7"}).status_code==200
             barrier=Barrier(2)
             def save(pair):
                 client,jid=pair;barrier.wait(timeout=10);return client.put(f"/candidate/saved-jobs/{jid}")

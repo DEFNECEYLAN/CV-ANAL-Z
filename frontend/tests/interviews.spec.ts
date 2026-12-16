@@ -3,7 +3,7 @@ import {execFileSync} from "node:child_process";
 import {backendPython} from "./support/python";
 import {test,expect,type Page} from "@playwright/test";
 test("recruiter schedules, reschedules and cancels an interview visible only to its candidate",async({page,browser})=>{
- test.setTimeout(120000);const marker=String(Date.now());const password="Interview-Workflow-Password!";
+ test.setTimeout(120000);const marker=String(Date.now());const password="Interview-Workflow-Password!7";
  const script=`
 import sys,json
 sys.path.insert(0,'../backend')
@@ -13,7 +13,7 @@ from app.security import hash_password
 from app.job_workflow import snapshot
 Base.metadata.create_all(engine)
 with SessionLocal() as db:
-    users=[User(name=name,email=prefix+'-'+sys.argv[1]+'@example.com',role=role,password_hash=hash_password('Interview-Workflow-Password!')) for name,prefix,role in [('Takvim İK Uzmanı','calendar-hr','recruiter'),('Takvim Adayı','calendar-candidate','candidate'),('Diğer Aday','calendar-other','candidate')]]
+    users=[User(name=name,email=prefix+'-'+sys.argv[1]+'@example.com',role=role,password_hash=hash_password('Interview-Workflow-Password!7')) for name,prefix,role in [('Takvim İK Uzmanı','calendar-hr','recruiter'),('Takvim Adayı','calendar-candidate','candidate'),('Diğer Aday','calendar-other','candidate')]]
     db.add_all(users);db.flush()
     job=Job(title='Backend Mühendisi',department='Mühendislik',level='Junior',description='Python ve SQL servis geliştirme',skills_json='["Python","SQL"]',status='published')
     db.add(job);db.flush()
@@ -22,7 +22,7 @@ with SessionLocal() as db:
 `;
  const id=execFileSync(backendPython,["-c",script,marker],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"},encoding:"utf8"}).trim();
  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
- async function login(target:Page,prefix:string){await target.goto("/giris");await target.getByLabel("E-posta adresi").fill(`${prefix}-${marker}@example.com`);await target.getByLabel("Şifre",{exact:true}).fill(password);await target.getByRole("button",{name:"Giriş yap",exact:true}).click();await expect(target).toHaveURL(prefix==="calendar-hr"?/\/ik$/:/\/aday$/);}
+ async function login(target:Page,prefix:string){await target.goto("/giris");await target.getByLabel("E-posta adresi").fill(`${prefix}-${marker}@example.com`);await target.getByLabel("Şifre",{exact:true}).fill(password);await target.getByRole("button",{name:"Giriş yap",exact:true}).click();await expect(target).toHaveURL(prefix==="calendar-hr"?/\/ik$/:/\/aday\/ozet$/);}
  await login(page,"calendar-hr");await page.goto(`/ik/aday/${id}`);await page.getByRole("button",{name:"Karar ve görüşme",exact:true}).click();const panel=page.getByRole("region",{name:"Mülakat takvimi",exact:true});await expect(panel.getByText("Henüz görüşme planlanmadı.")).toBeVisible();await panel.getByRole("button",{name:"Yeni görüşme planla ↗",exact:true}).click();
  let form=panel.getByRole("form",{name:"Görüşme planlama",exact:true});const start=new Date(Date.now()+2*86400000+3*3600000).toISOString().slice(0,16);await form.getByLabel("Görüşme başlığı",{exact:true}).fill("Backend teknik görüşmesi");await form.getByLabel("Görüşme içeriği",{exact:true}).selectOption("project");await form.getByLabel("Tarih ve saat · Türkiye",{exact:true}).fill(start);await form.getByLabel("Katılım bağlantısı (HTTPS)",{exact:true}).fill("https://meet.example.com/backend");await form.getByLabel("Adayla paylaşılacak hazırlık notları",{exact:true}).fill("API projenizin mimarisini ve hata yönetimini anlatmaya hazırlanın.");
  // A network error preserves form data; retry must create one booking.

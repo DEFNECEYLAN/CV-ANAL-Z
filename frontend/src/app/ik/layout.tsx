@@ -48,7 +48,7 @@ export default function RecruiterLayout({ children }: { children: React.ReactNod
   return (
     <div className="recruiter-shell"><a className="skip-link" href="#workspace-main">İçeriğe geç</a>
       <header className="recruiter-header">
-        <Brand/>
+        <Brand href="/ik" label="CvDoJo İK panosu"/>
         <nav aria-label="İK çalışma alanı">
           {links.map((link) => {
             const active = pathname === link.href || (link.href === "/ik" ? pathname.startsWith("/ik/aday/") || pathname === "/ik/karsilastir" : pathname.startsWith(link.href + "/"));

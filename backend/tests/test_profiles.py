@@ -164,10 +164,10 @@ def test_concurrent_first_profile_saves_do_not_overwrite_each_other(tmp_path):
     app.dependency_overrides[get_db]=override;_buckets.clear()
     try:
         with factory() as db:
-            db.add(User(name="Parallel Candidate",email="parallel-profile@example.com",role="candidate",password_hash=hash_password("Concurrent-Profile-Password!")));db.commit()
+            db.add(User(name="Parallel Candidate",email="parallel-profile@example.com",role="candidate",password_hash=hash_password("Concurrent-Profile-Password!7")));db.commit()
         with TestClient(app,headers={"X-CVDoJo-Request":"1"}) as first,TestClient(app,headers={"X-CVDoJo-Request":"1"}) as second:
             for client in (first,second):
-                assert client.post("/auth/login",json={"email":"parallel-profile@example.com","password":"Concurrent-Profile-Password!"}).status_code==200
+                assert client.post("/auth/login",json={"email":"parallel-profile@example.com","password":"Concurrent-Profile-Password!7"}).status_code==200
             barrier=Barrier(2)
             def save(pair):
                 client,title=pair;barrier.wait(timeout=10)

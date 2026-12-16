@@ -13,7 +13,7 @@ from app.security import hash_password
 Base.metadata.create_all(engine)
 with SessionLocal() as db:
     if not db.query(User).filter(User.email=='reviews-hr@example.com').first():
-        db.add(User(name='Görüşme İK Uzmanı',email='reviews-hr@example.com',role='recruiter',password_hash=hash_password('Reviews-HR-Password!')))
+        db.add(User(name='Görüşme İK Uzmanı',email='reviews-hr@example.com',role='recruiter',password_hash=hash_password('Reviews-HR-Password!7')))
     job=Job(title='Görüşme kaydı doğrulaması',department='Mühendislik',level='Junior',location='İstanbul',description='Python ve SQL kullanarak servis geliştiren geliştirici arıyoruz.',skills_json='["Python","SQL"]')
     db.add(job);db.flush()
     item=Application(job_id=job.id,full_name='Görüşme Adayı',email='review-candidate@example.com',cv_filename='cv.txt',cv_text='Python ve SQL ile iş süreçlerini destekleyen servisler geliştirdim.',score=75,skill_score=100,semantic_score=17,stage='basvuru')
@@ -23,7 +23,7 @@ with SessionLocal() as db:
   const errors:string[]=[];page.on("pageerror",error=>errors.push(error.message));
   await page.goto("/giris");
   await page.getByLabel("E-posta adresi").fill("reviews-hr@example.com");
-  await page.getByLabel("Şifre",{exact:true}).fill("Reviews-HR-Password!");
+  await page.getByLabel("Şifre",{exact:true}).fill("Reviews-HR-Password!7");
   await page.getByRole("button",{name:"Giriş yap",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Aday panosu",exact:true})).toBeVisible();
   await page.goto(`/ik/aday/${id}`);await page.getByRole("button",{name:"Karar ve görüşme",exact:true}).click();

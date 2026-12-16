@@ -97,6 +97,18 @@ Canlı `/api/auth/email-service` kontrolünde gönderim yapılandırması hazır
 - Ortak arayüzde dar ekranlarda yazı boyutu, işlem hedefleri, uzun metinlerin satır kırılması ve azaltılmış hareket tercihi düzenlendi. İK aşama penceresinin klavyeyle kapatılması ve kayıt yapmadan iptali kontrol edilir. Hiçbir yeni iş modülü veya veritabanı değişikliği eklenmedi.
 - Doğrulama: 64 tarayıcı senaryosu geçti. Son buton stili düzenlemesinden sonra ilgili 8 senaryo yeniden geçti. Kod denetimi ve üretim derlemesi başarılı. Sekiz aday/İK sayfası 320, 390, 768 ve 1440 pikselde taşma açısından kontrol edildi; mobil ekran görüntüleri incelendi. İşlem testleri ayrı test veritabanında çalıştırıldı.
 
+## Onaylanan aday gezintisi ve tasarım notları
+
+- Aday giriş/kayıt sonrası `/aday/ozet` ekranına gider. Karşılama adı doğrulanmış oturumdan alınır; profil kaynağı yüklenirken de adayın adı görünür. Pozisyon listesine açıkça “Pozisyonlar” üzerinden geçilir.
+- Aday alanındaki CvDoJo amblemi özete gider. Zaten özet açıkken amblem bu ekranın verilerini yeniden yükler; oturum kapanmaz ve tanıtım sayfasına gidilmez. İK amblemi İK panosuna döner. Kamuya açık sayfalardaki marka bağlantısı ana sayfaya gitmeye devam eder.
+- Adayın adına tıklandığında `/aday/profil/onizleme` açılır. Bu ekran yalnızca oturum sahibinin kaydedilmiş profilini gösterir; düzenleme alanı yoktur. Düzenleme “Profilim” bölümündedir. Paylaşım kapalı olduğunda da aday kendi profilini görebilir.
+- Mülakatlar ve başvuru taslaklarında başvuru listesine dönüş bağlantısı her zaman üstte görünür; boş listeye bağlı değildir.
+- Yeni şifreler 12–128 karakter, küçük harf, büyük harf, rakam ve özel karakter koşullarını karşılar. Kayıt, değiştirme ve sıfırlamada canlı koşul listesi ve sunucu doğrulaması aynıdır; Türkçe harfler desteklenir. Mevcut giriş şifreleri değiştirilmez ve girişe yeni karmaşıklık zorunluluğu uygulanmaz. Şifre alanlarına ait doğrulama cevaplarında ham girdi geri döndürülmez.
+- İK ilan kartlarında özet metinler sınırlı satırda ve ilk dört yetkinlikle gösterilir; diğer yetkinliklerin sayısı belirtilir. Kartların ilk görünümde genişliği ve yüksekliği eşittir. Tam ilan düzenleme ve geçmiş ekranlarında erişilebilir; geçmiş açıldığında ayrıntı için alan genişleyebilir.
+- Bildirim merkezi sade filtre paneli, tür simgesi, belirgin okunmamış göstergesi, tarih ve ilgili kayda gitme işlemiyle düzenlendi. Okundu ve toplu okundu işlemlerinin kapsamı korunur; bildirim sayısı ile hesap genelindeki okunmamış sayısı ayrı açıklanır.
+- Tarayıcı testleri için eski kayıtları içeren yalnızca `work/browser-verification.db` arşivlendi ve boş test veritabanıyla yeniden başlandı. Gerçek veritabanı ve hesap şifreleri değiştirilmedi.
+- Doğrulama: 70 tarayıcı senaryosu geçti. Mevcut 96 sunucu testi ve yeni 12 şifre politikası testi başarılı; eski şifrelerle giriş ayrıca doğrulandı. Kod denetimi ve üretim derlemesi geçti. Kart ölçüleri farklı metin uzunluklarıyla 1440, 768 ve 390 pikselde; bildirim ve dört bağlantılı aday başlığı 320, 390, 768 ve 1440 pikselde kontrol edildi.
+
 ## Sunum akışı
 
 1. Aday hesabında pozisyon seçin, CV'yi seçin/yükleyin ve analiz sonucunu gösterin. Başvurunun ayrıca onay gerektirdiğini açıklayın.

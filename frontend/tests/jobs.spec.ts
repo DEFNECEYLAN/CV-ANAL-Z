@@ -14,13 +14,13 @@ from app.security import hash_password
 Base.metadata.create_all(engine)
 with SessionLocal() as db:
     if not db.query(User).filter(User.email=='jobs-hr@example.com').first():
-        db.add(User(name='İlan Yönetimi İK',email='jobs-hr@example.com',role='recruiter',password_hash=hash_password('Jobs-HR-Password!')))
+        db.add(User(name='İlan Yönetimi İK',email='jobs-hr@example.com',role='recruiter',password_hash=hash_password('Jobs-HR-Password!7')))
         db.commit()
 `;
  execFileSync(backendPython,["-c",script],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"}});
  const title=`Kurumsal Backend ${Date.now()}`;
  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
- await page.goto("/giris");await page.getByLabel("E-posta adresi").fill("jobs-hr@example.com");await page.getByLabel("Şifre",{exact:true}).fill("Jobs-HR-Password!");await page.getByRole("button",{name:"Giriş yap",exact:true}).click();
+ await page.goto("/giris");await page.getByLabel("E-posta adresi").fill("jobs-hr@example.com");await page.getByLabel("Şifre",{exact:true}).fill("Jobs-HR-Password!7");await page.getByRole("button",{name:"Giriş yap",exact:true}).click();
  await expect(page.getByRole("heading",{name:"Aday panosu",exact:true})).toBeVisible();await page.getByRole("link",{name:"İlanlar",exact:true}).click();
  await expect(page.getByRole("form",{name:"İlan düzenleme formu"})).toHaveCount(0);await page.getByRole("link",{name:"Yeni ilan oluştur",exact:false}).click();await expect(page).toHaveURL(/\/ik\/ilanlar\/yeni$/);
  const editor=page.getByRole("form",{name:"İlan düzenleme formu"});
@@ -40,7 +40,7 @@ with SessionLocal() as db:
  await editor.getByRole("button",{name:"Değişiklikleri kaydet",exact:true}).click();
  await expect(editor.getByRole("status")).toContainText("İlan güncellendi");
  const context=await browser.newContext();const candidate=await context.newPage();
- await candidate.goto("/giris");await candidate.getByRole("button",{name:"Aday hesabı oluşturun",exact:true}).click();await candidate.getByLabel("Ad soyad").fill("İlan Başvuru Adayı");await candidate.getByLabel("E-posta adresi").fill(`job-candidate-${Date.now()}@example.com`);await candidate.getByLabel("Şifre",{exact:true}).fill("Jobs-Candidate-Password!");await candidate.getByRole("button",{name:"Aday hesabı oluştur",exact:true}).click();
+ await candidate.goto("/giris");await candidate.getByRole("button",{name:"Aday hesabı oluşturun",exact:true}).click();await candidate.getByLabel("Ad soyad").fill("İlan Başvuru Adayı");await candidate.getByLabel("E-posta adresi").fill(`job-candidate-${Date.now()}@example.com`);await candidate.getByLabel("Şifre",{exact:true}).fill("Jobs-Candidate-Password!7");await candidate.getByRole("button",{name:"Aday hesabı oluştur",exact:true}).click();await expect(candidate).toHaveURL(/\/aday\/ozet$/);await candidate.getByRole("link",{name:"Pozisyonlar",exact:true}).click();
  await expect(candidate).toHaveURL(/\/aday$/);await candidate.goto("/aday");await candidate.getByRole("button",{name:new RegExp(title)}).click();
  const cv={name:"ozgecmis.txt",mimeType:"text/plain",buffer:Buffer.from("Python ve SQL ile backend servisleri ve kurum içi uygulamalar geliştirdim.")};
  await candidate.getByLabel("Özgeçmiş (PDF, DOCX, TXT)").setInputFiles(cv);

@@ -32,7 +32,7 @@ test("summary shows owner data, active exams and deep links without marking noti
   const exam=page.getByRole("region",{name:"Mesleki değerlendirme",exact:true});await expect(exam).toContainText("2 açık değerlendirme kaydınız var.");await expect(exam.getByRole("link")).toHaveAttribute("href","/sinav/12");await expect(exam).not.toContainText("Eski değerlendirme");
   const update=page.getByRole("region",{name:"Son gelişme",exact:true});await expect(update).toContainText("Görüşme aşamasına geçtiniz");await expect(update.getByRole("link")).toHaveAttribute("href","/aday/basvurular/41#basvuru-durumu");
   await expect(page.getByText("3 / 3 hazırlık adımı tamam",{exact:true})).toBeVisible();
-  await expect(page.locator('.candidate-header a[aria-current="page"]')).toHaveText("Başvurularım");
+  await expect(page.locator('.candidate-header a[aria-current="page"]')).toHaveText("Özetim");
   await page.getByRole("button",{name:"Özeti yenile",exact:true}).click();await expect(page.getByText("3 / 3 hazırlık adımı tamam",{exact:true})).toBeVisible();
   expect(mutations).toEqual([]);
   await page.setViewportSize({width:1440,height:1000});await page.screenshot({path:"../work/candidate-summary-desktop.png",fullPage:true});
@@ -50,7 +50,7 @@ test("partial service failure does not hide other panels or pretend no interview
   await page.route("**/api/candidate/interviews?**",route=>route.fulfill({json:{items:[],next_offset:null}}));await interview.getByRole("button",{name:"Yeniden dene",exact:true}).click();await expect(interview.getByText("Planlanmış görüşme yok.",{exact:true})).toBeVisible();
 });
 
-test("candidate login lands on the three-step workflow and unauthenticated summary redirects to login",async({page})=>{
-  await summaryFixture(page);await page.goto("/giris");await page.getByLabel("E-posta adresi").fill("summary-check@example.com");await page.getByLabel("Şifre",{exact:true}).fill("Summary-Check-Password!");await page.getByRole("button",{name:"Giriş yap",exact:true}).click();await expect(page).toHaveURL(/\/aday$/);await expect(page.getByRole("heading",{name:"Size uygun pozisyonu seçin.",exact:true})).toBeVisible();
+test("candidate login lands on their summary and unauthenticated summary redirects to login",async({page})=>{
+  await summaryFixture(page);await page.goto("/giris");await page.getByLabel("E-posta adresi").fill("summary-check@example.com");await page.getByLabel("Şifre",{exact:true}).fill("Summary-Check-Password!7");await page.getByRole("button",{name:"Giriş yap",exact:true}).click();await expect(page).toHaveURL(/\/aday\/ozet$/);await expect(page.getByRole("heading",{name:/Merhaba/})).toBeVisible();
   await page.goto("/aday/ozet");await page.route("**/api/auth/me",route=>route.fulfill({status:401,json:{detail:"Oturumunuz sona erdi."}}));await page.reload();await expect(page).toHaveURL(/\/giris$/);
 });

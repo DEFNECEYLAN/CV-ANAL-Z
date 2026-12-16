@@ -132,9 +132,9 @@ def test_hr_fanout_has_independent_reads_and_changed_roles_hide_old_alerts(clien
     from app.models import User
     from app.security import hash_password
     gen=app.dependency_overrides[get_db]();db=next(gen)
-    db.add(User(name="İkinci İK",email="notification-hr@example.com",role="recruiter",password_hash=hash_password("Notification-Staff-Password!")));db.commit();gen.close()
+    db.add(User(name="İkinci İK",email="notification-hr@example.com",role="recruiter",password_hash=hash_password("Notification-Staff-Password!7")));db.commit();gen.close()
     with TestClient(app,headers={"X-CVDoJo-Request":"1"}) as second:
-        assert second.post("/auth/login",json={"email":"notification-hr@example.com","password":"Notification-Staff-Password!"}).status_code==200
+        assert second.post("/auth/login",json={"email":"notification-hr@example.com","password":"Notification-Staff-Password!7"}).status_code==200
         assert send(a,aid).status_code==200
         first_alert=alerts(hr)["items"][0];other_alert=alerts(second)["items"][0]
         assert first_alert["id"]!=other_alert["id"]

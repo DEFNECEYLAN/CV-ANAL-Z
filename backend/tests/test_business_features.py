@@ -81,12 +81,12 @@ def test_email_service_absence_is_honest_and_password_change_revokes_sessions(cl
     hr,a,b=clients;monkeypatch.delenv("SMTP_HOST",raising=False)
     assert a.get("/account").json()["email_service_ready"] is False
     for email in ["alice@example.com","unknown@example.com"]:assert a.post("/auth/password/forgot",json={"email":email}).status_code==503
-    assert a.post("/account/password",json={"current_password":"wrong","new_password":"Changed-Secure-Password!"}).status_code==400
+    assert a.post("/account/password",json={"current_password":"wrong","new_password":"Changed-Secure-Password!7"}).status_code==400
     assert a.get("/auth/me").status_code==200
-    assert a.post("/account/password",json={"current_password":"Strong-Candidate-Password!","new_password":"Changed-Secure-Password!"}).status_code==200
+    assert a.post("/account/password",json={"current_password":"Strong-Candidate-Password!7","new_password":"Changed-Secure-Password!7"}).status_code==200
     assert a.get("/auth/me").status_code==401
-    assert a.post("/auth/login",json={"email":"alice@example.com","password":"Strong-Candidate-Password!"}).status_code==401
-    assert a.post("/auth/login",json={"email":"alice@example.com","password":"Changed-Secure-Password!"}).status_code==200
+    assert a.post("/auth/login",json={"email":"alice@example.com","password":"Strong-Candidate-Password!7"}).status_code==401
+    assert a.post("/auth/login",json={"email":"alice@example.com","password":"Changed-Secure-Password!7"}).status_code==200
     assert b.get("/auth/me").status_code==200
 
 def test_one_use_reset_verify_expiry_and_generic_responses(clients,monkeypatch):
@@ -95,17 +95,17 @@ def test_one_use_reset_verify_expiry_and_generic_responses(clients,monkeypatch):
     unknown=a.post("/auth/password/forgot",json={"email":"nobody@example.com"})
     assert known.json()==unknown.json() and "token" not in known.text
     assert a.post("/auth/email/verify",json={"token":secret}).status_code==400
-    result=a.post("/auth/password/reset",json={"token":secret,"new_password":"New-Reset-Secure-Password!"});assert result.status_code==200,result.text
+    result=a.post("/auth/password/reset",json={"token":secret,"new_password":"New-Reset-Secure-Password!7"});assert result.status_code==200,result.text
     assert a.get("/auth/me").status_code==401
-    assert a.post("/auth/password/reset",json={"token":secret,"new_password":"Other-Reset-Password!"}).status_code==400
-    assert a.post("/auth/login",json={"email":"alice@example.com","password":"New-Reset-Secure-Password!"}).status_code==200
+    assert a.post("/auth/password/reset",json={"token":secret,"new_password":"Other-Reset-Password!7"}).status_code==400
+    assert a.post("/auth/login",json={"email":"alice@example.com","password":"New-Reset-Secure-Password!7"}).status_code==200
     assert a.post("/account/email/verify-request").status_code==200
     verification=token(outbox);assert a.post("/auth/email/verify",json={"token":verification}).status_code==200
     assert a.get("/account").json()["email_verified"] is True
     assert a.post("/auth/email/verify",json={"token":verification}).status_code==400
     a.post("/auth/password/forgot",json={"email":"bob@example.com"});expired=token(outbox)
     gen=app.dependency_overrides[get_db]();db=next(gen);row=db.query(AccountAction).filter(AccountAction.purpose=="reset",AccountAction.consumed_at.is_(None)).one();row.expires_at=datetime.utcnow()-timedelta(seconds=1);db.commit();gen.close()
-    assert b.post("/auth/password/reset",json={"token":expired,"new_password":"Expired-Link-Password!"}).status_code==400
+    assert b.post("/auth/password/reset",json={"token":expired,"new_password":"Expired-Link-Password!7"}).status_code==400
 
 def test_calendar_ownership_escaping_folding_and_cancellation(clients):
     hr,a,b=clients;aid=submitted(hr,a);body=booking(title="Teknik, görüşme; değerlendirme",instructions="Birinci satır\nİkinci satır "+"Örnek "*30)

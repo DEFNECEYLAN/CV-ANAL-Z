@@ -122,15 +122,15 @@ def test_concurrent_retries_create_one_message_and_one_read_receipt(tmp_path):
     app.dependency_overrides[get_db]=override;_buckets.clear()
     try:
         with factory() as db:
-            candidate=User(name="Concurrent Candidate",email="parallel-candidate@example.com",role="candidate",password_hash=hash_password("Concurrent-Message-Password!"))
-            hr=User(name="Concurrent Recruiter",email="parallel-hr@example.com",role="recruiter",password_hash=hash_password("Concurrent-Message-Password!"))
+            candidate=User(name="Concurrent Candidate",email="parallel-candidate@example.com",role="candidate",password_hash=hash_password("Concurrent-Message-Password!7"))
+            hr=User(name="Concurrent Recruiter",email="parallel-hr@example.com",role="recruiter",password_hash=hash_password("Concurrent-Message-Password!7"))
             job=Job(title="Backend Developer",department="Engineering",level="Junior",description="Backend development",skills_json='["Python"]',status="published")
             db.add_all([candidate,hr,job]);db.flush()
             application=Application(job_id=job.id,candidate_user_id=candidate.id,full_name=candidate.name,email=candidate.email,cv_filename="cv.txt",cv_text="Python servis geliştirme deneyimi.")
             db.add(application);db.commit();aid=application.id
         with TestClient(app,headers={"X-CVDoJo-Request":"1"}) as first,TestClient(app,headers={"X-CVDoJo-Request":"1"}) as second:
             for client in (first,second):
-                assert client.post("/auth/login",json={"email":"parallel-hr@example.com","password":"Concurrent-Message-Password!"}).status_code==200
+                assert client.post("/auth/login",json={"email":"parallel-hr@example.com","password":"Concurrent-Message-Password!7"}).status_code==200
             barrier=Barrier(2);rid=str(uuid4())
             def submit(client):
                 barrier.wait(timeout=10);return send(client,aid,"Aynı mesajın eşzamanlı yeniden gönderimi.",rid)
@@ -139,7 +139,7 @@ def test_concurrent_retries_create_one_message_and_one_read_receipt(tmp_path):
             assert results[0].json()["id"]==results[1].json()["id"]
             message_id=results[0].json()["id"]
             for client in (first,second):
-                assert client.post("/auth/login",json={"email":"parallel-candidate@example.com","password":"Concurrent-Message-Password!"}).status_code==200
+                assert client.post("/auth/login",json={"email":"parallel-candidate@example.com","password":"Concurrent-Message-Password!7"}).status_code==200
             barrier=Barrier(2)
             def read(client):
                 barrier.wait(timeout=10);return client.post(f"/applications/{aid}/messages/read",json={"message_ids":[message_id]}).status_code

@@ -93,9 +93,9 @@ def test_interview_conflicts_candidate_and_organizer_across_applications(clients
     from app.security import hash_password
     generator=app.dependency_overrides[get_db]()
     db=next(generator)
-    db.add(User(name="İkinci İK",email="second-hr@example.com",role="recruiter",password_hash=hash_password("Another-Strong-HR-Password!")));db.commit()
+    db.add(User(name="İkinci İK",email="second-hr@example.com",role="recruiter",password_hash=hash_password("Another-Strong-HR-Password!7")));db.commit()
     with TestClient(app,headers={"X-CVDoJo-Request":"1"}) as second:
-        assert second.post("/auth/login",json={"email":"second-hr@example.com","password":"Another-Strong-HR-Password!"}).status_code==200
+        assert second.post("/auth/login",json={"email":"second-hr@example.com","password":"Another-Strong-HR-Password!7"}).status_code==200
         assert second.post(f"/applications/{aid2}/interviews",json={**body,"request_id":str(uuid4())}).status_code==409
         assert second.post(f"/applications/{bid}/interviews",json={**body,"request_id":str(uuid4())}).status_code==200
     generator.close()
@@ -140,15 +140,15 @@ def test_simultaneous_bookings_cannot_double_book_a_candidate(tmp_path):
     app.dependency_overrides[get_db]=override;_buckets.clear()
     try:
         with factory() as db:
-            candidate=User(name="Concurrent Candidate",email="parallel-candidate@example.com",role="candidate",password_hash=hash_password("Concurrent-Candidate-Password!"))
-            hrs=[User(name=f"HR {i}",email=f"parallel-hr-{i}@example.com",role="recruiter",password_hash=hash_password("Concurrent-Recruiter-Password!")) for i in range(2)]
+            candidate=User(name="Concurrent Candidate",email="parallel-candidate@example.com",role="candidate",password_hash=hash_password("Concurrent-Candidate-Password!7"))
+            hrs=[User(name=f"HR {i}",email=f"parallel-hr-{i}@example.com",role="recruiter",password_hash=hash_password("Concurrent-Recruiter-Password!7")) for i in range(2)]
             job=Job(title="Backend Developer",department="Engineering",level="Junior",description="Backend development",skills_json='["Python"]',status="published")
             db.add_all([candidate,*hrs,job]);db.flush()
             applications=[Application(job_id=job.id,candidate_user_id=candidate.id,full_name=candidate.name,email=candidate.email,cv_filename="cv.txt",cv_text=CV_CONTENT) for _ in range(2)]
             db.add_all(applications);db.commit();ids=[a.id for a in applications]
         with TestClient(app,headers={"X-CVDoJo-Request":"1"}) as first,TestClient(app,headers={"X-CVDoJo-Request":"1"}) as second:
             for i,client in enumerate((first,second)):
-                assert client.post("/auth/login",json={"email":f"parallel-hr-{i}@example.com","password":"Concurrent-Recruiter-Password!"}).status_code==200
+                assert client.post("/auth/login",json={"email":f"parallel-hr-{i}@example.com","password":"Concurrent-Recruiter-Password!7"}).status_code==200
             barrier=Barrier(2);body=booking()
             def reserve(pair):
                 client,application_id=pair;barrier.wait(timeout=10)

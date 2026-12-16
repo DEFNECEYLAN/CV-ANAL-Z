@@ -3,7 +3,7 @@ import {backendPython} from "./support/python";
 import {test,expect,type Page} from "@playwright/test";
 
 test("application conversation preserves retries, safely renders text and records visible-message receipts",async({page,browser})=>{
- test.setTimeout(90000);const marker=String(Date.now());const password="Messages-Workflow-Password!";
+ test.setTimeout(90000);const marker=String(Date.now());const password="Messages-Workflow-Password!7";
  const script=`
 import sys,json
 sys.path.insert(0,'../backend')
@@ -15,7 +15,7 @@ from http.cookies import SimpleCookie
 from app.job_workflow import snapshot
 Base.metadata.create_all(engine)
 with SessionLocal() as db:
-    users=[User(name=name,email=prefix+'-'+sys.argv[1]+'@example.com',role=role,password_hash=hash_password('Messages-Workflow-Password!')) for name,prefix,role in [('İletişim İK Uzmanı','message-hr','recruiter'),('İletişim Adayı','message-candidate','candidate'),('Diğer Aday','message-other','candidate')]]
+    users=[User(name=name,email=prefix+'-'+sys.argv[1]+'@example.com',role=role,password_hash=hash_password('Messages-Workflow-Password!7')) for name,prefix,role in [('İletişim İK Uzmanı','message-hr','recruiter'),('İletişim Adayı','message-candidate','candidate'),('Diğer Aday','message-other','candidate')]]
     db.add_all(users);db.flush()
     job=Job(title='Backend Mühendisi',department='Mühendislik',level='Junior',description='Python ve SQL servis geliştirme',skills_json='["Python","SQL"]',status='published')
     db.add(job);db.flush()
@@ -29,7 +29,7 @@ with SessionLocal() as db:
 `;
  const fixture=JSON.parse(execFileSync(backendPython,["-c",script,marker],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"},encoding:"utf8"}).trim());const [id,another]=fixture.ids;
  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
- async function login(target:Page,prefix:string){await target.goto("/giris");await target.getByLabel("E-posta adresi").fill(`${prefix}-${marker}@example.com`);await target.getByLabel("Şifre",{exact:true}).fill(password);await target.getByRole("button",{name:"Giriş yap",exact:true}).click();await expect(target).toHaveURL(prefix==="message-hr"?/\/ik$/:/\/aday$/);}
+ async function login(target:Page,prefix:string){await target.goto("/giris");await target.getByLabel("E-posta adresi").fill(`${prefix}-${marker}@example.com`);await target.getByLabel("Şifre",{exact:true}).fill(password);await target.getByRole("button",{name:"Giriş yap",exact:true}).click();await expect(target).toHaveURL(prefix==="message-hr"?/\/ik$/:/\/aday\/ozet$/);}
  await login(page,"message-candidate");await page.goto(`/aday/basvurular/${id}`);const candidatePanel=page.getByRole("region",{name:"Başvuru mesajları",exact:true});await expect(candidatePanel.getByText("Bu başvuru için henüz mesaj yok. İlk mesajınızla konuşmayı başlatabilirsiniz.",{exact:true})).toBeVisible();const candidateForm=candidatePanel.getByRole("form",{name:"Başvuruya mesaj gönder",exact:true});
  const text='<img src=x onerror="window.messageXss=true">\nGörüşme için hangi proje belgelerini hazırlamam gerekiyor?';await candidateForm.getByLabel("İK ekibine mesajınız",{exact:true}).fill(text);
  // The server accepts this send, but the browser loses its acknowledgement.

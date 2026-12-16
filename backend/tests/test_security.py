@@ -26,12 +26,12 @@ def clients(tmp_path, monkeypatch):
     _buckets.clear()
     headers = {"X-CVDoJo-Request": "1"}
     with factory() as db:
-        db.add(User(name="Recruiter",email="hr@example.com",role="recruiter",password_hash=hash_password("Strong-HR-Password!")))
+        db.add(User(name="Recruiter",email="hr@example.com",role="recruiter",password_hash=hash_password("Strong-HR-Password!7")))
         db.commit()
     with TestClient(app, headers=headers) as hr, TestClient(app, headers=headers) as a, TestClient(app, headers=headers) as b:
-        assert hr.post("/auth/login", json={"email":"hr@example.com", "password":"Strong-HR-Password!"}).status_code == 200
+        assert hr.post("/auth/login", json={"email":"hr@example.com", "password":"Strong-HR-Password!7"}).status_code == 200
         for c, name in [(a,"alice"),(b,"bob")]:
-            r=c.post("/auth/register",json={"name":name,"email":f"{name}@example.com","password":"Strong-Candidate-Password!"})
+            r=c.post("/auth/register",json={"name":name,"email":f"{name}@example.com","password":"Strong-Candidate-Password!7"})
             assert r.status_code == 201
             assert "HttpOnly" in r.headers["set-cookie"]
             assert "samesite=strict" in r.headers["set-cookie"].lower()
@@ -92,9 +92,9 @@ def test_csrf_logout_and_upload(clients):
     assert a.get("/auth/me").status_code == 401
 
 def test_passwords_and_host_execution():
-    hashed=hash_password("Strong-Password!")
+    hashed=hash_password("Strong-Password!7")
     assert hashed.startswith("$argon2")
-    assert verify_password("Strong-Password!",hashed)
+    assert verify_password("Strong-Password!7",hashed)
     assert not verify_password("wrong",hashed)
     assert not run_python("print(1)",["assert True"])["ok"]
     assert not run_javascript("function cozum() {}",["true"])["ok"]
@@ -162,7 +162,7 @@ def test_comparison_rejects_cross_job_and_invalid_selections(clients):
     another=apply_candidate(a,first,"Alice","alice@example.com","Python ve SQL projelerinde farklı bir proje ile backend deneyimim bulunmaktadır.")
     assert hr.post("/applications/compare",json={"application_ids":[alice,bob_same,another]}).status_code == 422
     with TestClient(app,headers={"X-CVDoJo-Request":"1"}) as carol:
-        assert carol.post("/auth/register",json={"name":"Carol","email":"carol@example.com","password":"Strong-Carol-Password!"}).status_code == 201
+        assert carol.post("/auth/register",json={"name":"Carol","email":"carol@example.com","password":"Strong-Carol-Password!7"}).status_code == 201
         third=apply_candidate(carol,first,"Carol","carol@example.com","Python ve SQL alanında backend servisleri geliştirerek proje deneyimi kazandım.")
         assert len(hr.post("/applications/compare",json={"application_ids":[alice,bob_same,third]}).json()["candidates"]) == 3
 
@@ -240,10 +240,10 @@ def test_reviews_request_keys_cannot_be_reused_by_other_authors_or_applications(
     assert hr.post(f"/applications/{other}/reviews",json=payload).status_code == 409
     generator=app.dependency_overrides[get_db]()
     db=next(generator)
-    db.add(User(name="Second Recruiter",email="second-hr@example.com",role="recruiter",password_hash=hash_password("Second-Recruiter-Password!")))
+    db.add(User(name="Second Recruiter",email="second-hr@example.com",role="recruiter",password_hash=hash_password("Second-Recruiter-Password!7")))
     db.commit();generator.close()
     with TestClient(app,headers={"X-CVDoJo-Request":"1"}) as second:
-        assert second.post("/auth/login",json={"email":"second-hr@example.com","password":"Second-Recruiter-Password!"}).status_code == 200
+        assert second.post("/auth/login",json={"email":"second-hr@example.com","password":"Second-Recruiter-Password!7"}).status_code == 200
         assert second.post(f"/applications/{aid}/reviews",json=payload).status_code == 409
         new=second.post(f"/applications/{aid}/reviews",json=review_payload(note="İkinci İK uzmanı teknik görüşme değerlendirmesini ekledi.")).json()
         assert new["author_name"] == "Second Recruiter"

@@ -17,7 +17,7 @@ marker=sys.argv[1]
 with SessionLocal() as db:
     email='comparison-hr@example.com'
     if not db.query(User).filter(User.email==email).first():
-        db.add(User(name='Karşılaştırma İK',email=email,role='recruiter',password_hash=hash_password('Comparison-HR-Password!')))
+        db.add(User(name='Karşılaştırma İK',email=email,role='recruiter',password_hash=hash_password('Comparison-HR-Password!7')))
     job=Job(title='Karşılaştırma '+marker,department='Mühendislik',level='Junior',location='İstanbul',description='FastAPI, Python ve SQL uygulamaları geliştiren, Docker bilgisi olan aday arıyoruz.',skills_json=json.dumps(['Python','SQL','Docker']))
     other=Job(title='Diğer pozisyon '+marker,department='Veri',level='Junior',location='Ankara',description='Veri analizi projelerinde SQL ve Python uygulamaları geliştirin.',skills_json=json.dumps(['SQL']))
     db.add_all([job,other]);db.flush()
@@ -38,7 +38,7 @@ with SessionLocal() as db:
   const errors:string[]=[];page.on("pageerror",error=>errors.push(error.message));
   await page.goto("/giris");
   await page.getByLabel("E-posta adresi").fill("comparison-hr@example.com");
-  await page.getByLabel("Şifre",{exact:true}).fill("Comparison-HR-Password!");
+  await page.getByLabel("Şifre",{exact:true}).fill("Comparison-HR-Password!7");
   await page.getByRole("button",{name:"Giriş yap",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Aday panosu",exact:true})).toBeVisible();
   await checkbox(1).check();

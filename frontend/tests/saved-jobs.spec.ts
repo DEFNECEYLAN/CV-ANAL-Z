@@ -15,7 +15,7 @@ from fastapi import Response
 from http.cookies import SimpleCookie
 Base.metadata.create_all(engine)
 with SessionLocal() as db:
-    users=[User(name=name,email=prefix+'-'+sys.argv[1]+'@example.com',role=role,password_hash=hash_password('Saved-Jobs-Workflow-Password!')) for name,prefix,role in [('Takip İK Uzmanı','saved-hr','recruiter'),('Takip Adayı','saved-candidate','candidate'),('Diğer Aday','saved-other','candidate')]]
+    users=[User(name=name,email=prefix+'-'+sys.argv[1]+'@example.com',role=role,password_hash=hash_password('Saved-Jobs-Workflow-Password!7')) for name,prefix,role in [('Takip İK Uzmanı','saved-hr','recruiter'),('Takip Adayı','saved-candidate','candidate'),('Diğer Aday','saved-other','candidate')]]
     db.add_all(users)
     jobs=[Job(title=title+' '+sys.argv[1],department='Mühendislik',level='Junior',location='İstanbul',description='Python ve SQL ile iş süreçlerini destekleyen servisler geliştirin.',skills_json='["Python","SQL"]',status='published') for title in ['Backend Servis Geliştirici','Veri Uygulamaları Geliştirici']]
     db.add_all(jobs);db.commit();result={'jobs':[{'id':j.id,'title':j.title} for j in jobs],'cookies':{}}

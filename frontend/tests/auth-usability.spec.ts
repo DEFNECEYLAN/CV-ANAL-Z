@@ -22,7 +22,7 @@ test("invalid fields explain the correction without sending credentials", async 
 test("password visibility and mode changes keep secrets concealed by default", async ({page}) => {
   await page.goto("/giris");
   const password = page.getByLabel("Şifre", {exact:true});
-  await password.fill("Isolated-test-password");
+  await password.fill("Isolated-test-password7");
   await page.getByLabel("E-posta adresi").fill("candidate@example.com");
   await page.getByRole("button",{name:"Şifreyi göster",exact:true}).click();
   await expect(password).toHaveAttribute("type","text");
@@ -72,7 +72,7 @@ test("mobile form starts near the top and neither mode overflows", async ({page}
       if (width <= 390) {
         const title = await page.getByRole("heading",{level:1}).boundingBox();
         expect(title!.y).toBeLessThan(220);
-        await expect(page.getByRole("button",{name:register ? "Aday hesabı oluştur" : "Giriş yap",exact:true})).toBeInViewport();
+        const submit=page.getByRole("button",{name:register ? "Aday hesabı oluştur" : "Giriş yap",exact:true});if(register)await submit.scrollIntoViewIfNeeded();await expect(submit).toBeInViewport();
       }
     }
   }

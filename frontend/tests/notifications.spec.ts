@@ -15,7 +15,7 @@ from fastapi import Response
 from http.cookies import SimpleCookie
 Base.metadata.create_all(engine)
 with SessionLocal() as db:
-    users=[User(name=name,email=prefix+'-'+sys.argv[1]+'@example.com',role=role,password_hash=hash_password('Notification-Workflow-Password!')) for name,prefix,role in [('Bildirim İK Uzmanı','inbox-hr','recruiter'),('Bildirim Adayı','inbox-candidate','candidate'),('Diğer Aday','inbox-other','candidate')]]
+    users=[User(name=name,email=prefix+'-'+sys.argv[1]+'@example.com',role=role,password_hash=hash_password('Notification-Workflow-Password!7')) for name,prefix,role in [('Bildirim İK Uzmanı','inbox-hr','recruiter'),('Bildirim Adayı','inbox-candidate','candidate'),('Diğer Aday','inbox-other','candidate')]]
     db.add_all(users);db.flush()
     job=Job(title='Backend Mühendisi',department='Mühendislik',level='Junior',description='Python ve SQL servisleri geliştirin.',skills_json='["Python","SQL"]',status='published')
     db.add(job);db.flush()

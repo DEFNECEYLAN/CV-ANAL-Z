@@ -6,6 +6,8 @@ import {useRouter} from "next/navigation";
 import {FormEvent, useEffect, useRef, useState} from "react";
 import {api, writeSession} from "@/lib/api";
 import "./auth.css";
+import {PasswordRules} from "@/components/PasswordRules";
+import {passwordIssue} from "@/lib/password-policy";
 
 type Field = "name" | "email" | "password";
 
@@ -41,7 +43,7 @@ export default function LoginPage() {
     if (!email.trim()) invalid.email = "E-posta adresinizi yazın.";
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) invalid.email = "Geçerli bir e-posta adresi yazın. Örnek: ad@kurum.com";
     if (!password) invalid.password = "Şifrenizi yazın.";
-    else if (register && [...password].length < 12) invalid.password = "Şifreniz en az 12 karakter olmalı.";
+    else if (register) {const issue=passwordIssue(password);if(issue)invalid.password=issue;}
     setErrors(invalid);
     setError("");
     const first = (["name", "email", "password"] as const).find(field => invalid[field]);
@@ -56,7 +58,7 @@ export default function LoginPage() {
       if (!active.current) return;
       writeSession(session);
       setRedirecting(true);
-      router.replace(session.role === "recruiter" ? "/ik" : "/aday");
+      router.replace(session.role === "recruiter" ? "/ik" : "/aday/ozet");
     } catch (err) {
       if (!active.current) return;
       setError(err instanceof Error ? err.message : "İşlem tamamlanamadı. Lütfen yeniden deneyin.");
@@ -97,10 +99,10 @@ export default function LoginPage() {
           {errors.email && <p id="email-error" className="auth-field-error">{errors.email}</p>}
           <label htmlFor="password">Şifre</label>
           <div className="auth-password">
-            <input ref={passwordRef} id="password" name="password" type={visible ? "text" : "password"} autoComplete={register ? "new-password" : "current-password"} autoCapitalize="none" spellCheck={false} value={password} onChange={e => setPassword(e.target.value)} minLength={register ? 12 : 1} maxLength={128} required aria-invalid={!!errors.password} aria-describedby={[register ? "password-help" : "", errors.password ? "password-error" : ""].filter(Boolean).join(" ") || undefined}/>
+            <input ref={passwordRef} id="password" name="password" type={visible ? "text" : "password"} autoComplete={register ? "new-password" : "current-password"} autoCapitalize="none" spellCheck={false} value={password} onChange={e => {setPassword(e.target.value);setErrors(old=>({...old,password:undefined}));}} minLength={register ? 12 : 1} maxLength={128} required aria-invalid={!!errors.password} aria-describedby={[register ? "password-help" : "", errors.password ? "password-error" : ""].filter(Boolean).join(" ") || undefined}/>
             <button type="button" className="auth-password-toggle" aria-label={visible ? "Şifreyi gizle" : "Şifreyi göster"} aria-controls="password" aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? "Gizle" : "Göster"}</button>
           </div>
-          {register && <p id="password-help" className="auth-field-help">En az 12 karakter kullanın. Başka hesaplarınızda kullandığınız bir şifreyi seçmeyin.</p>}
+          {register && <PasswordRules id="password-help" value={password}/>}
           {errors.password && <p id="password-error" className="auth-field-error">{errors.password}</p>}
         </fieldset>
         {error && <p ref={errorRef} tabIndex={-1} role="alert" className="auth-server-error">{error}</p>}

@@ -126,8 +126,8 @@ def test_concurrent_withdrawal_serializes_process_activity(tmp_path,opponent):
     app.dependency_overrides[get_db]=override;_buckets.clear()
     try:
         with factory() as db:
-            candidate=User(name="Parallel Candidate",email="parallel-withdraw@example.com",role="candidate",password_hash=hash_password("Concurrent-Withdraw-Password!"))
-            hruser=User(name="Parallel Recruiter",email="parallel-withdraw-hr@example.com",role="recruiter",password_hash=hash_password("Concurrent-Withdraw-Password!"))
+            candidate=User(name="Parallel Candidate",email="parallel-withdraw@example.com",role="candidate",password_hash=hash_password("Concurrent-Withdraw-Password!7"))
+            hruser=User(name="Parallel Recruiter",email="parallel-withdraw-hr@example.com",role="recruiter",password_hash=hash_password("Concurrent-Withdraw-Password!7"))
             job=Job(title="Backend Developer",department="Engineering",level="Junior",description="Python services",skills_json='["Python"]',status="published")
             db.add_all([candidate,hruser,job]);db.flush()
             application=Application(job_id=job.id,candidate_user_id=candidate.id,full_name=candidate.name,email=candidate.email,cv_filename="cv.txt",cv_text="Python servis geliştirme deneyimi.",stage="sinav")
@@ -137,9 +137,9 @@ def test_concurrent_withdrawal_serializes_process_activity(tmp_path,opponent):
             interview=Interview(application_id=application.id,organizer_id=hruser.id,organizer_name=hruser.name,title="Teknik görüşme",starts_at=start,ends_at=start+timedelta(minutes=45),kind="online",meeting_url="https://meet.example.com/original")
             db.add_all([exam,interview]);db.commit();aid=application.id;eid=exam.id
         with TestClient(app,headers={"X-CVDoJo-Request":"1"}) as first,TestClient(app,headers={"X-CVDoJo-Request":"1"}) as second:
-            assert first.post("/auth/login",json={"email":"parallel-withdraw@example.com","password":"Concurrent-Withdraw-Password!"}).status_code==200
+            assert first.post("/auth/login",json={"email":"parallel-withdraw@example.com","password":"Concurrent-Withdraw-Password!7"}).status_code==200
             email="parallel-withdraw@example.com" if opponent in {"retry","exam_submit"} else "parallel-withdraw-hr@example.com"
-            assert second.post("/auth/login",json={"email":email,"password":"Concurrent-Withdraw-Password!"}).status_code==200
+            assert second.post("/auth/login",json={"email":email,"password":"Concurrent-Withdraw-Password!7"}).status_code==200
             request=body("sinav");barrier=Barrier(2)
             def withdraw():
                 barrier.wait(timeout=10);return first.post(f"/candidate/applications/{aid}/withdraw",json=request)

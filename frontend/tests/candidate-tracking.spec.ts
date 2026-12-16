@@ -16,8 +16,8 @@ from app.security import hash_password
 Base.metadata.create_all(engine)
 with SessionLocal() as db:
     if not db.query(User).filter(User.email=='tracking-hr@example.com').first():
-        db.add(User(name='TRACKING_PRIVATE_HR',email='tracking-hr@example.com',role='recruiter',password_hash=hash_password('Tracking-HR-Password!')))
-    other=User(name='Other Candidate '+sys.argv[1],email='other-'+sys.argv[1]+'@example.com',role='candidate',password_hash=hash_password('Other-Candidate-Password!'))
+        db.add(User(name='TRACKING_PRIVATE_HR',email='tracking-hr@example.com',role='recruiter',password_hash=hash_password('Tracking-HR-Password!7')))
+    other=User(name='Other Candidate '+sys.argv[1],email='other-'+sys.argv[1]+'@example.com',role='candidate',password_hash=hash_password('Other-Candidate-Password!7'))
     job=Job(title='Başvuru Takibi '+sys.argv[1],department='Mühendislik',level='Junior',location='İstanbul',description='Python ve SQL kullanarak backend servisleri ve iş süreçleri geliştirin.',skills_json='["Python","SQL"]',status='published')
     db.add_all([other,job]);db.flush()
     app=Application(job_id=job.id,candidate_user_id=other.id,full_name=other.name,email=other.email,cv_filename='cv.txt',cv_text='PRIVATE_OTHER_CV_CONTENT',score=61)
@@ -25,14 +25,14 @@ with SessionLocal() as db:
 `;
  const fixture=JSON.parse(execFileSync(backendPython,["-c",setup,marker],{env:{...process.env,DATABASE_URL:"sqlite:///../work/browser-verification.db"},encoding:"utf8"}));
  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
- await page.goto("/giris");await page.getByRole("button",{name:"Aday hesabı oluşturun",exact:true}).click();await page.getByLabel("Ad soyad").fill("Başvuru Takip Adayı");await page.getByLabel("E-posta adresi").fill(`tracking-${marker}@example.com`);await page.getByLabel("Şifre",{exact:true}).fill("Tracking-Candidate-Password!");await page.getByRole("button",{name:"Aday hesabı oluştur",exact:true}).click();
+ await page.goto("/giris");await page.getByRole("button",{name:"Aday hesabı oluşturun",exact:true}).click();await page.getByLabel("Ad soyad").fill("Başvuru Takip Adayı");await page.getByLabel("E-posta adresi").fill(`tracking-${marker}@example.com`);await page.getByLabel("Şifre",{exact:true}).fill("Tracking-Candidate-Password!7");await page.getByRole("button",{name:"Aday hesabı oluştur",exact:true}).click();await expect(page).toHaveURL(/\/aday\/ozet$/);await page.getByRole("link",{name:"Pozisyonlar",exact:true}).click();
  await page.getByRole("link",{name:"Başvurularım",exact:true}).click();await expect(page.getByRole("heading",{name:"Henüz bir başvurunuz yok.",exact:true})).toBeVisible();
  await page.getByRole("link",{name:"Pozisyonlar",exact:true}).click();await page.getByRole("button",{name:new RegExp(title)}).click();await page.getByLabel("Özgeçmiş (PDF, DOCX, TXT)").setInputFiles({name:"ozgecmis.txt",mimeType:"text/plain",buffer:Buffer.from("Python ve SQL ile iş süreçlerini destekleyen backend uygulamaları geliştirdim.")});
  const applied=page.waitForResponse(r=>r.url().endsWith("/api/applications")&&r.request().method()==="POST");await analyzeAndApply(page);const application=await (await applied).json();
  await page.getByRole("link",{name:/Kaydedilen başvuruyu takip et/}).click();await expect(page.getByRole("heading",{name:title,exact:true})).toBeVisible();await expect(page.getByRole("heading",{name:"Başvuru alındı",exact:true})).toBeVisible();await expect(page.getByRole("heading",{name:"Puanın arkasında ne var?",exact:true})).toBeVisible();
  await page.reload();await expect(page.getByRole("region",{name:"Değerlendirmeye esas ilan koşulları"})).toBeVisible();
  const hr=await browser.newContext();const headers={"X-CVDoJo-Request":"1"};
- expect((await hr.request.post("/api/auth/login",{headers,data:{email:"tracking-hr@example.com",password:"Tracking-HR-Password!"}})).ok()).toBe(true);
+ expect((await hr.request.post("/api/auth/login",{headers,data:{email:"tracking-hr@example.com",password:"Tracking-HR-Password!7"}})).ok()).toBe(true);
  const examResponse=await hr.request.post(`/api/applications/${application.id}/exam`,{headers});expect(examResponse.ok()).toBe(true);const exam=await examResponse.json();
  expect((await hr.request.post(`/api/applications/${application.id}/reviews`,{headers,data:{request_id:randomUUID(),note:"PRIVATE_HR_INTERVIEW_DO_NOT_EXPOSE",decision:"advance",rationale:"PRIVATE_HR_DECISION_DO_NOT_EXPOSE"}})).ok()).toBe(true);
  expect((await hr.request.patch(`/api/applications/${application.id}/stage`,{headers,data:{stage:"mulakat",expected_stage:"sinav",reason:"PRIVATE_STAGE_REASON_DO_NOT_EXPOSE",request_id:randomUUID()}})).ok()).toBe(true);

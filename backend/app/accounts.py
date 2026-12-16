@@ -4,11 +4,13 @@ from datetime import datetime,timedelta
 from email.message import EmailMessage
 from urllib.parse import urlparse
 from fastapi import APIRouter,BackgroundTasks,Depends,HTTPException,Response
-from pydantic import BaseModel,ConfigDict,EmailStr,Field
+from pydantic import BaseModel,ConfigDict,EmailStr,Field,field_validator
 from sqlalchemy.orm import Session
 from .database import get_db
 from .models import User,AuthSession,AccountAction
 from .security import current_user,hash_password,verify_password,COOKIE,PRODUCTION
+
+from .password_policy import validate_new_password
 
 router=APIRouter();logger=logging.getLogger(__name__)
 GENERIC="Bilgiler uygunsa bağlantı kayıtlı e-posta adresinize gönderilecektir."
@@ -17,6 +19,7 @@ class PasswordBody(BaseModel):
     model_config=ConfigDict(extra="forbid")
     current_password:str=Field(min_length=1,max_length=128)
     new_password:str=Field(min_length=12,max_length=128)
+    _password_policy=field_validator("new_password")(validate_new_password)
 
 class EmailBody(BaseModel):
     model_config=ConfigDict(extra="forbid")
@@ -28,6 +31,7 @@ class TokenBody(BaseModel):
 
 class ResetBody(TokenBody):
     new_password:str=Field(min_length=12,max_length=128)
+    _password_policy=field_validator("new_password")(validate_new_password)
 
 def mail_ready():
     base=os.getenv("PUBLIC_APP_URL","");parsed=urlparse(base)

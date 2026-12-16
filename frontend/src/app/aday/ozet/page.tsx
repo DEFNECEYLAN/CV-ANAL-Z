@@ -8,6 +8,7 @@ import {api,ApiError} from "@/lib/api";
 import {candidateStage} from "@/lib/candidate-status";
 import {PositionIcon} from "@/components/PositionIcon";
 import "./summary.css";
+import {CANDIDATE_SUMMARY_REFRESH} from "@/lib/workspace-events";
 
 const loadInterviews=()=>api.interviewAgenda("upcoming");
 const loadApplications=()=>api.myApplications();
@@ -51,7 +52,8 @@ export default function CandidateSummary(){
   const cvs=useSummaryResource(api.myCVs,revision);
   const profile=useSummaryResource(api.myProfile,revision);
   const refreshing=[interviews,exams,applications,notifications,cvs,profile].some(resource=>resource.loading);
-  const refresh=()=>setRevision(value=>value+1);
+  const refresh=useCallback(()=>setRevision(value=>value+1),[]);
+  useEffect(()=>{const reload=()=>{if(!refreshing)refresh();};window.addEventListener(CANDIDATE_SUMMARY_REFRESH,reload);return()=>window.removeEventListener(CANDIDATE_SUMMARY_REFRESH,reload);},[refresh,refreshing]);
   const nextInterview=interviews.data?.items[0];
   const activeExams=exams.data?.filter(exam=>exam.status==="started"||exam.status==="ready").sort((a,b)=>Number(b.status==="started")-Number(a.status==="started")||b.id-a.id)??[];
   const nextExam=activeExams[0];
@@ -63,7 +65,7 @@ export default function CandidateSummary(){
   ];
   const complete=preparation.filter(item=>item.done===true).length;
   return <div className="candidate-summary">
-    <header className="summary-heading"><div><p className="eyebrow">ADAY ÇALIŞMA ALANI / ÖZET</p><h1>{profile.data?.candidate_name?`Merhaba, ${profile.data.candidate_name.split(" ")[0]}.`:"Çalışma alanınıza hoş geldiniz."}</h1><p>Görüşmeleriniz, değerlendirmeleriniz ve başvurularınızın son durumu bir arada.</p></div><Link className="portal-button small" href="/aday">Pozisyonları keşfet <span aria-hidden="true">↗</span></Link></header>
+    <header className="summary-heading"><div><p className="eyebrow">ADAY ÇALIŞMA ALANI / ÖZET</p><h1>{`Merhaba, ${session.name.trim().split(/\s+/)[0]}.`}</h1><p>Görüşmeleriniz, değerlendirmeleriniz ve başvurularınızın son durumu bir arada.</p></div><Link className="portal-button small" href="/aday">Pozisyonları keşfet <span aria-hidden="true">↗</span></Link></header>
     <div className="summary-toolbar"><h2>Bir sonraki adımınız</h2><button type="button" onClick={refresh} disabled={refreshing}><PositionIcon kind="refresh"/>{refreshing?"Güncelleniyor…":"Özeti yenile"}</button></div>
     <div className="summary-focus-grid">
       <section className="summary-focus" aria-labelledby="summary-interview"><div className="summary-focus-label"><PositionIcon kind="clock"/><h3 id="summary-interview">Sıradaki görüşme</h3></div><PanelState {...interviews} onRetry={refresh}>{nextInterview?<><p className="summary-focus-title">{nextInterview.job_title}</p><time dateTime={nextInterview.starts_at} className="summary-interview-time">{summaryDate(nextInterview.starts_at)}</time><p>{nextInterview.title} · {nextInterview.kind==="online"?"Çevrim içi":nextInterview.kind==="phone"?"Telefon":"Yüz yüze"}</p><Link href={`/aday/basvurular/${nextInterview.application_id}#mulakatlar`}>Görüşme bilgilerini incele <span aria-hidden="true">↗</span></Link></>:<><p className="summary-focus-title">Planlanmış görüşme yok.</p><p>İK ekibi görüşme planladığında tarih ve katılım bilgileri burada görünür.</p><Link href="/aday/mulakatlar">Görüşme takvimini aç <span aria-hidden="true">↗</span></Link></>}</PanelState></section>

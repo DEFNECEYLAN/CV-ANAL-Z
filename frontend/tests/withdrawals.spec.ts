@@ -15,7 +15,7 @@ from http.cookies import SimpleCookie
 from app.job_workflow import snapshot
 Base.metadata.create_all(engine)
 with SessionLocal() as db:
-    users=[User(name=name,email=prefix+'-'+sys.argv[1]+'@example.com',role=role,password_hash=hash_password('Withdrawal-Workflow-Password!')) for name,prefix,role in [('Süreç İK Uzmanı','withdraw-hr','recruiter'),('Süreç Adayı','withdraw-candidate','candidate'),('Diğer Aday','withdraw-other','candidate')]]
+    users=[User(name=name,email=prefix+'-'+sys.argv[1]+'@example.com',role=role,password_hash=hash_password('Withdrawal-Workflow-Password!7')) for name,prefix,role in [('Süreç İK Uzmanı','withdraw-hr','recruiter'),('Süreç Adayı','withdraw-candidate','candidate'),('Diğer Aday','withdraw-other','candidate')]]
     db.add_all(users);db.flush()
     job=Job(title='Backend Süreç Geliştirici',department='Mühendislik',level='Junior',description='Python ve SQL ile kurum içi servisler geliştirin.',skills_json='["Python","SQL"]',status='published')
     db.add(job);db.flush()
