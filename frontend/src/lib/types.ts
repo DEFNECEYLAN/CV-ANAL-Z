@@ -86,8 +86,8 @@ export type SkillEvidence = {
 };
 export type AnalysisExplanation = {
   method: string; required_count: number; direct_count: number; inferred_count: number; missing_count: number;
-  skills: {skill: string; status: "direct" | "inferred" | "missing"; evidence: SkillEvidence | null; inference_path: string[]}[];
-  scoring: {skill_weight: number; text_weight: number; skill_value: number; text_value: number; skill_contribution: number; text_contribution: number; current_score: number; saved_score: number; matches_saved_score: boolean};
+  skills: {skill: string; status: "direct" | "inferred" | "missing"; evidence: SkillEvidence | null; inference_path: string[]; support_kind?: "usage" | "mention" | "missing"; credit?: number}[];
+  scoring: {mention_credit?: number; usage_count?: number; mention_count?: number; skill_weight: number; text_weight: number; skill_value: number; text_value: number; skill_contribution: number; text_contribution: number; current_score: number; saved_score: number; matches_saved_score: boolean};
 };
 
 export type GapItem = { skill: string; tip: string };

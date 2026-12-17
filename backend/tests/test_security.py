@@ -738,7 +738,7 @@ def test_cv_comparison_inference_and_identical_text(clients):
     jid=job(hr)
     text="FastAPI ile backend servisleri geliştirdim. SQL raporlama deneyimi."
     first=upload_cv(a,content=text).json()["document"]["id"]
-    second=upload_cv(a,title="Doğrudan Python CV",content=text+" Python geliştirdim.").json()["document"]["id"]
+    second=upload_cv(a,title="Doğrudan Python CV",content=text+" Python ile API geliştirdim.").json()["document"]["id"]
     body={"cv_ids":[first,second],"job_id":jid,"job_version":2}
     result=a.post("/candidate/cvs/compare",json=body).json()
     python=next(row for row in result["skills"] if row["skill"]=="Python")

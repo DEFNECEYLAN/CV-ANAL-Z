@@ -1,0 +1,87 @@
+{
+  "description": "Develop Python services with FastAPI and SQL for business workflows. Package services with Docker, review changes with Git and automate tests with Pytest.",
+  "required_skills": [
+    "Python",
+    "FastAPI",
+    "SQL",
+    "Docker",
+    "Git",
+    "Pytest"
+  ],
+  "cases": [
+    {
+      "id": "strong",
+      "label": "Proje ve deneyim anlatan backend CV",
+      "text": "BACKEND DEVELOPER\nEXPERIENCE\nThree years developing Python services with FastAPI and SQL for business workflows.\nDesigned database queries, implemented API endpoints and maintained production applications.\nPROJECTS\nBuilt an inventory service using Python, FastAPI and SQL.\nPackaged services with Docker, reviewed changes with Git and automated tests with Pytest.\nEDUCATION\nComputer engineering degree.",
+      "expected_matches": [
+        "Python",
+        "FastAPI",
+        "SQL",
+        "Docker",
+        "Git",
+        "Pytest"
+      ]
+    },
+    {
+      "id": "partial",
+      "label": "İki becerisi eşleşen başlangıç CV",
+      "text": "JUNIOR DEVELOPER\nPROJECTS\nBuilt a small Python application to manage customer records.\nUsed SQL queries to read and update records in a course project.\nEDUCATION\nComputer programming graduate. Interested in business application development.",
+      "expected_matches": [
+        "Python",
+        "SQL"
+      ]
+    },
+    {
+      "id": "unrelated",
+      "label": "Farklı alan: pazarlama CV",
+      "text": "MARKETING SPECIALIST\nEXPERIENCE\nManaged brand campaigns, prepared customer research and coordinated advertising events.\nPROJECTS\nCreated campaign budgets and monthly sales presentations with Excel.\nEDUCATION\nBusiness administration degree. Experience in content planning and market research.",
+      "expected_matches": []
+    },
+    {
+      "id": "denial",
+      "label": "İki beceri var; diğerlerini açıkça bilmiyor",
+      "text": "JUNIOR DEVELOPER\nPROJECTS\nPython ve SQL ile müşteri kayıt uygulaması geliştirdim.\nDocker bilmiyorum.\nGit kullanmadım.\nFastAPI öğrenmek istiyorum.\nPytest konusunda deneyimim yok.\nEĞİTİM\nBilgisayar programcılığı mezunuyum.",
+      "expected_matches": [
+        "Python",
+        "SQL"
+      ]
+    },
+    {
+      "id": "related",
+      "label": "İlişkili teknoloji ve GitHub eşleşmeleri",
+      "text": "BACKEND DEVELOPER\nEXPERIENCE\nDeveloped business applications with Django and PostgreSQL.\nPackaged the application with Docker, reviewed changes on GitHub and wrote tests using Pytest.\nPROJECTS\nDesigned API endpoints and database queries for an inventory application.\nEDUCATION\nComputer engineering graduate.",
+      "expected_matches": [
+        "Python",
+        "SQL",
+        "Docker",
+        "Git",
+        "Pytest"
+      ]
+    },
+    {
+      "id": "keywords",
+      "label": "Yalnızca beceri listesi; proje/deneyim kanıtı yok",
+      "text": "DEVELOPER\nSKILLS\nPython FastAPI SQL Docker Git Pytest\nEDUCATION\nComputer programming student. No project or employment details are provided in this document.",
+      "expected_matches": [
+        "Python",
+        "FastAPI",
+        "SQL",
+        "Docker",
+        "Git",
+        "Pytest"
+      ]
+    },
+    {
+      "id": "learning",
+      "label": "Bütün beceriler yalnızca öğrenme hedefi",
+      "text": "KARİYER HEDEFİ\nPython öğrenmek istiyorum.\nFastAPI öğrenmek istiyorum.\nSQL öğrenmek istiyorum.\nDocker öğrenmek istiyorum.\nGit öğrenmek istiyorum.\nPytest öğrenmek istiyorum.\nHenüz mesleki proje veya iş deneyimi sunmuyorum.",
+      "expected_matches": []
+    },
+    {
+      "id": "english-denial",
+      "label": "İngilizce toplu deneyim eksikliği ifadesi",
+      "text": "CAREER CHANGE\nI have no experience with Python, FastAPI, SQL, Docker, Git or Pytest.\nMy previous work focused on campaign planning, customer research and office administration.\nEDUCATION\nBusiness administration graduate seeking a future development career.",
+      "expected_matches": []
+    }
+  ]
+}
