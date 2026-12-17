@@ -1,3 +1,4 @@
+import {savedProfileAction} from "./support/flow";
 import {test,expect} from "@playwright/test";
 import type {CandidateProfile,ProfileData} from "../src/lib/types";
 
@@ -36,7 +37,7 @@ test("candidate edits, persists, previews and removes language levels without ch
   expect(stored.languages.map(item=>[item.name,item.level])).toEqual([["İngilizce","B2"],["Almanca","A2"]]);
   await page.reload();await expect(editor.getByRole("article",{name:"Dil 1",exact:true}).getByLabel("Dil adı",{exact:true})).toHaveValue("İngilizce");
   await editor.getByRole("article",{name:"Dil 1",exact:true}).getByLabel("Dil seviyesi",{exact:true}).selectOption("C1");
-  await page.getByRole("button",{name:"Kaydedilen profili önizle",exact:true}).click();
+  await savedProfileAction(page,"Kaydedilen profili önizle");
   const preview=page.getByRole("region",{name:"Kaydedilen aday profili",exact:true});
   await expect(preview.getByText("İngilizce",{exact:true})).toBeVisible();await expect(preview.getByText("B2 · Orta üstü",{exact:true})).toBeVisible();await expect(preview.getByText("C1 · İleri",{exact:true})).toHaveCount(0);
   await preview.screenshot({path:"../work/profile-languages-preview.png"});

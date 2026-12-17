@@ -1,0 +1,48 @@
+.summary-simplified .summary-heading{margin-bottom:22px;}
+.summary-three-phases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;list-style:none;padding:18px 0;margin:0 0 26px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:13px;line-height:1.7;}
+.summary-three-phases li{display:flex;align-items:baseline;gap:12px;min-width:0;}
+.summary-three-phases span{font-size:11px;color:var(--accent);font-variant-numeric:tabular-nums;}
+.summary-simplified .summary-focus-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+.summary-simplified .summary-focus:only-child{grid-column:1/-1;}
+.summary-simplified .summary-focus{padding:20px;}
+.summary-simplified .summary-focus-label{margin-bottom:14px;}
+.summary-simplified .summary-recent-applications{margin-top:24px;}
+.summary-simplified .summary-panel>header{padding:18px 22px;}
+.summary-simplified .summary-panel h2{font-size:19px;margin-top:0;}
+.summary-quiet-status{font-size:13px;line-height:1.8;color:var(--muted);padding:16px 0;}
+.summary-secondary{margin-top:26px;border-top:1px solid var(--line);padding-top:16px;}
+.summary-secondary>summary{font-size:13px;line-height:1.8;min-height:44px;cursor:pointer;color:var(--accent);padding:10px 0;}
+.summary-secondary>summary span{font-size:12px;color:var(--muted);}
+.summary-support-links{display:flex;flex-wrap:wrap;gap:12px 22px;font-size:12px;line-height:1.8;color:var(--muted);}
+.summary-support-links a{color:var(--accent);text-decoration:underline;text-underline-offset:4px;}
+html .candidate-shell .flow-back,html .recruiter-shell .flow-back{border:0;background:transparent;padding:10px 0;box-shadow:none;text-decoration:underline;text-underline-offset:4px;font-weight:400;}
+html .candidate-shell .flow-secondary>summary,html .recruiter-shell .flow-secondary>summary{background:transparent;border:0;padding:10px 0;box-shadow:none;color:var(--muted);}
+html .candidate-shell .flow-secondary[open]>summary,html .recruiter-shell .flow-secondary[open]>summary{background:transparent;border:0;color:var(--accent);}
+.candidate-positions .positions-workspace[data-flow-step="1"]{grid-template-columns:minmax(0,1fr);}
+.candidate-positions .positions-workspace[data-flow-step="1"] .positions-job-list{grid-template-columns:repeat(2,minmax(0,1fr));}
+.candidate-positions .positions-workspace[data-flow-step="1"] .positions-detail-column{position:static;}
+.candidate-positions .positions-detail-empty{display:none;}
+.applications-reviewed .candidate-application-body{grid-template-columns:minmax(0,1fr);margin-top:16px;padding-top:16px;}
+.applications-reviewed .candidate-application-list>article{padding:22px;}
+.applications-reviewed .candidate-application-list h2{font-size:21px;margin:9px 0;}
+.applications-reviewed .candidate-detail-link{margin-top:16px;}
+.applications-reviewed .application-next-step h3{font-size:12px;color:var(--muted);}
+.profile-extra-actions{position:relative;font-size:12px;color:var(--muted);}
+.profile-extra-actions>summary{cursor:pointer;min-height:44px;display:list-item;padding:12px 0;}
+.profile-extra-actions>div{position:absolute;right:0;top:100%;z-index:10;min-width:230px;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:3px;box-shadow:0 4px 12px #2526290c;display:grid;gap:10px;}
+.profile-page .profile-heading-actions{align-items:center;}
+.profile-page .profile-heading-actions .profile-extra-actions button{min-height:44px;font-size:12px;padding:10px 12px;text-align:left;}
+html .candidate-shell .cv-library-page .cv-compare-entry{border:0;background:transparent;padding:8px 0;min-height:32px;text-decoration:underline;text-underline-offset:4px;font-weight:400;}
+.recruiter-comparison-hint{font-size:12px;color:var(--muted);line-height:1.8;margin:16px 0;}
+.private-analysis-result .flow-result-skills{padding:22px;background:var(--card);border:1px solid var(--line);border-radius:4px;}
+@media(max-width:700px){
+ .summary-three-phases{gap:10px;font-size:12px;}
+ .summary-three-phases li{flex-direction:column;gap:6px;}
+ .summary-simplified .summary-focus-grid{grid-template-columns:minmax(0,1fr);}
+ .summary-simplified .summary-heading{gap:18px;}
+ .summary-simplified .summary-main-action{width:100%;justify-content:center;}
+ .candidate-positions .positions-workspace[data-flow-step="1"] .positions-job-list{grid-template-columns:minmax(0,1fr);}
+ .profile-extra-actions>div{right:0;max-width:calc(100vw - 40px);}
+ .profile-page .profile-heading-actions .profile-extra-actions{width:100%;}
+ .applications-reviewed .candidate-application-list>article{padding:18px;}
+}

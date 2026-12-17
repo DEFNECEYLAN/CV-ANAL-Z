@@ -115,3 +115,14 @@ Canlı `/api/auth/email-service` kontrolünde gönderim yapılandırması hazır
 2. Başvuruyu gönderip aynı kaydın takip ekranını açın.
 3. İK hesabında ilgili pozisyonu filtreleyin, adayı inceleyin ve değerlendirme veya görüşme işlemini gösterin.
 4. Başvuru geçmişi ve raporla sürecin takibini gösterin. Son ekran görüntülerini yayımlanmış aynı sürümden alın.
+
+## Son sadeleştirme ve geri dönüş noktası
+
+- Aday özetinde tek başlangıç işlemi ve üç ana aşama bulunur. Bekleyen görevler varsa öne çıkar; bildirim ve hazırlık ayrıntıları açılabilir bölümde kalır. Veri hataları boş durum olarak gizlenmez.
+- Pozisyon, CV ve özel analiz akışında her aşamada bir ana işlem öne çıkar. Analiz açıklamaları açılabilir; başvuru ayrıca açıkça gönderilir.
+- Başvuru listesi aşamayı ve sonraki adımı gösterir; puan ve kanıtlar detay ekranında bulunur. Profilin ikincil işlemleri açılabilir bölümde toplanır.
+- İK panosunda ilk filtre ilandır. Karşılaştırma araçları ilk aday seçilince açılır. Karar ekranında yinelenen ana işlem kaldırılmıştır.
+- Özet açılışı, logoyla özete dönüş, salt okunur isim önizlemesi, mülakat geri bağlantıları, şifre kuralları, eşit ilan kartları ve bildirim düzeni korunur. Yeni iş modülü veya şema değişikliği eklenmemiştir.
+- Doğrulama: 74 tarayıcı testi, kod denetimi ve üretim derlemesi geçti. Canlı kontrol geçici, yalnızca doğrulamaya ait hesaplarla yapılır; mevcut kullanıcı kayıtları değiştirilmez. Temizleme koruması ilgisiz kullanıcı kaydını koruyan ayrı bir bellek içi veritabanı testiyle doğrulandı.
+- Değişiklik öncesi sürüm: `before-final-simplification-20261216` etiketi ve `backup/before-final-simplification-20261216` dalı, `1a43cec0230c57b8c5ce6a9d9f572516a43552c7` commitine işaret eder. Yayın sonrası geri dönüş, sadeleştirme commitini `git revert` ile geri alıp normal CI/CD üzerinden yayımlayarak yapılmalıdır; force push gerekmez.
+- SMTP hizmeti henüz sağlanmadığından gerçek e-posta teslimi bu doğrulama kapsamına dahil değildir.

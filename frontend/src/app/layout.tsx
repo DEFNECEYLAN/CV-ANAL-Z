@@ -4,6 +4,7 @@ import "./globals.css";
 import "@/components/actions.css";
 import "@/components/brand.css";
 import "@/components/final-usability.css";
+import "@/components/simplicity.css";
 
 const plex = IBM_Plex_Sans({
   subsets: ["latin", "latin-ext"],

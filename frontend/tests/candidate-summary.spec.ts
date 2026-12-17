@@ -30,7 +30,7 @@ test("summary shows owner data, active exams and deep links without marking noti
   await expect(page.getByRole("heading",{name:"Merhaba, Deniz.",exact:true})).toBeVisible();
   const interview=page.getByRole("region",{name:"Sıradaki görüşme",exact:true});await expect(interview).toContainText("Teknik görüşme");await expect(interview.getByRole("link")).toHaveAttribute("href","/aday/basvurular/41#mulakatlar");
   const exam=page.getByRole("region",{name:"Mesleki değerlendirme",exact:true});await expect(exam).toContainText("2 açık değerlendirme kaydınız var.");await expect(exam.getByRole("link")).toHaveAttribute("href","/sinav/12");await expect(exam).not.toContainText("Eski değerlendirme");
-  const update=page.getByRole("region",{name:"Son gelişme",exact:true});await expect(update).toContainText("Görüşme aşamasına geçtiniz");await expect(update.getByRole("link")).toHaveAttribute("href","/aday/basvurular/41#basvuru-durumu");
+  await page.locator(".summary-secondary>summary").click();const update=page.getByRole("region",{name:"Son bildirimler",exact:true});await expect(update).toContainText("Görüşme aşamasına geçtiniz");await expect(update.getByRole("link",{name:"Görüşme aşamasına geçtiniz",exact:true})).toHaveAttribute("href","/aday/basvurular/41#basvuru-durumu");
   await expect(page.getByText("3 / 3 hazırlık adımı tamam",{exact:true})).toBeVisible();
   await expect(page.locator('.candidate-header a[aria-current="page"]')).toHaveText("Özetim");
   await page.getByRole("button",{name:"Özeti yenile",exact:true}).click();await expect(page.getByText("3 / 3 hazırlık adımı tamam",{exact:true})).toBeVisible();
@@ -40,14 +40,14 @@ test("summary shows owner data, active exams and deep links without marking noti
 });
 
 test("empty summary offers preparation and positions without invented totals",async({page})=>{
-  await summaryFixture(page,{empty:true});await page.goto("/aday/ozet");
+  await summaryFixture(page,{empty:true});await page.goto("/aday/ozet");await page.locator(".summary-secondary>summary").click();
   await expect(page.getByText("Planlanmış görüşme yok.",{exact:true})).toBeVisible();await expect(page.getByText("Bekleyen değerlendirme yok.",{exact:true})).toBeVisible();await expect(page.getByRole("heading",{name:"İlk başvurunuzla başlayın.",exact:true})).toBeVisible();await expect(page.getByText("0 / 3 hazırlık adımı tamam",{exact:true})).toBeVisible();
-  await expect(page.getByRole("link",{name:"Pozisyonları keşfet",exact:false})).toHaveAttribute("href","/aday");
+  await expect(page.getByRole("link",{name:"Pozisyonları incele",exact:false})).toHaveAttribute("href","/aday");
 });
 
 test("partial service failure does not hide other panels or pretend no interview exists",async({page})=>{
-  await summaryFixture(page,{interviewError:true});await page.goto("/aday/ozet");const interview=page.getByRole("region",{name:"Sıradaki görüşme",exact:true});await expect(interview.getByRole("alert")).toContainText("Görüşme bilgileri şu anda alınamıyor.");await expect(interview).not.toContainText("Planlanmış görüşme yok.");await expect(page.getByText("3 / 3 hazırlık adımı tamam",{exact:true})).toBeVisible();await expect(page.getByRole("region",{name:"Mesleki değerlendirme",exact:true})).toContainText("Backend Geliştirici");
-  await page.route("**/api/candidate/interviews?**",route=>route.fulfill({json:{items:[],next_offset:null}}));await interview.getByRole("button",{name:"Yeniden dene",exact:true}).click();await expect(interview.getByText("Planlanmış görüşme yok.",{exact:true})).toBeVisible();
+  await summaryFixture(page,{interviewError:true});await page.goto("/aday/ozet");const interview=page.getByRole("region",{name:"Sıradaki görüşme",exact:true});await expect(interview.getByRole("alert")).toContainText("Görüşme bilgileri şu anda alınamıyor.");await expect(interview).not.toContainText("Planlanmış görüşme yok.");await page.locator(".summary-secondary>summary").click();await expect(page.getByText("3 / 3 hazırlık adımı tamam",{exact:true})).toBeVisible();await expect(page.getByRole("region",{name:"Mesleki değerlendirme",exact:true})).toContainText("Backend Geliştirici");
+  await page.route("**/api/candidate/interviews?**",route=>route.fulfill({json:{items:[],next_offset:null}}));await interview.getByRole("button",{name:"Yeniden dene",exact:true}).click();await expect(page.getByText("Planlanmış görüşme yok.",{exact:true})).toBeVisible();
 });
 
 test("candidate login lands on their summary and unauthenticated summary redirects to login",async({page})=>{

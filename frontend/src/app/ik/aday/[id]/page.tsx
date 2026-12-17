@@ -83,7 +83,7 @@ export default function CandidateDetailPage() {
           <h1 className="text-2xl font-semibold tracking-tight">{item.full_name}</h1>
           <p className="mt-1 text-sm text-muted">{item.email}</p>
         </div>
-        <div><p className="text-sm text-muted">Güncel aşama: {STAGES.find(stage=>stage.id===item.stage)?.label}</p><button type="button" className="flow-primary" onClick={()=>selectPanel("decision")}>Karar ve görüşmeye geç ↗</button></div>
+        <div><p className="text-sm text-muted">Güncel aşama: {STAGES.find(stage=>stage.id===item.stage)?.label}</p>{panel!=="decision"?<button type="button" className="flow-primary" onClick={()=>selectPanel("decision")}>Karar ve görüşmeye geç ↗</button>:<p className="text-sm text-muted">Kararınızı kaydedin veya görüşme planlayın.</p>}</div>
       </div>
 
       <nav className="flow-section-tabs" aria-label="Başvuru bölümleri">{([["overview","Aday özeti"],["decision","Karar ve görüşme"],["communication","Mesajlar ve geçmiş"]] as const).map(([id,label])=><button type="button" key={id} aria-pressed={panel===id} aria-controls={`hr-${id}`} onClick={()=>selectPanel(id)}>{label}</button>)}</nav>

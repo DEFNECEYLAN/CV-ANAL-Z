@@ -1,5 +1,11 @@
 import {expect,type Page} from "@playwright/test";
 
+export async function savedProfileAction(page:Page,name:"Kaydedilen profili önizle"|"Kaydedilen profili yükle"){
+  const action=page.getByRole("button",{name,exact:true});
+  if(!await action.isVisible())await page.locator("summary").filter({hasText:/^Diğer profil işlemleri$/}).click();
+  await action.click();
+}
+
 export async function candidateTool(page:Page,name:string){
   const link=page.getByRole("link",{name,exact:true});
   if(!await link.isVisible())await page.getByRole("link",{name:name==="Mülakatlarım"?"Başvurularım":"Profilim",exact:true}).click();
