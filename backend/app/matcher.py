@@ -30,7 +30,9 @@ SKILL_LEXICON: list[tuple[str, tuple[str, ...]]] = [
     ("GraphQL", ("graphql",)),
     ("Java", ("java",)),
     ("Spring", ("spring boot", "spring")),
-    ("C#", ("c#", "csharp", ".net", "dotnet")),
+    ("C#", ("c#", "csharp")),
+    ("C++", ("c++", "cpp")),
+    (".NET", (".net", "dotnet")),
     ("Go", ("golang",)),
     ("Rust", ("rust",)),
     ("PHP", ("php",)),
@@ -68,18 +70,38 @@ def fold(value: str) -> str:
 
 
 def _contains(haystack: str, needle: str) -> bool:
-    if " " in needle or any(ch in needle for ch in ".#+/"):
-        return needle in haystack
-    return re.search(rf"(?<![a-z0-9]){re.escape(needle)}(?![a-z0-9])", haystack) is not None
+    return re.search(_term_pattern(needle), haystack) is not None
+
+
+def _term_pattern(needle: str) -> str:
+    # Apply boundaries to phrases and punctuated technologies too: C++ is not
+    # C, and Node.jsx / NotNode.jsExtra are not Node.js.
+    phrase = r"\s+".join(re.escape(part) for part in needle.split())
+    left = r"(?<![a-z0-9_.])" if needle == "js" else r"(?<![a-z0-9_])"
+    return rf"{left}{phrase}(?![a-z0-9_+#])"
+
+
+def positive_occurrences(text: str, needle: str):
+    """Exclude explicit denials/goals only; this is not a language model."""
+    for match in re.finditer(_term_pattern(needle), text):
+        before = text[max(0, match.start()-120):match.start()]
+        after = text[match.end():match.end()+160]
+        listing = r"(?:\s*(?:,|ve|and|/)\s*[a-z0-9.+#-]+){0,6}"
+        denial = r"(?:bilmiyorum|kullanmadim|kullanmiyorum|kullanmis degilim|deneyimsizim|(?:hic\s+)?(?:deneyimim|bilgim|tecrubem)\s+(?:yok|bulunmuyor|yoktur)|ogrenmek\s+istiyorum|ogrenmeyi\s+planliyorum|(?:no|without)\s+experience|not\s+(?:known|used))\b"
+        if re.match(rf"{listing}\s*(?:(?:ile|konusunda|hakkinda)\s+)?{denial}", after):
+            continue
+        if re.search(r"(?:\b(?:no|without)\s+(?:(?:professional|practical|prior)\s+)?(?:experience|knowledge)(?:\s+(?:with|of|in))?|\b(?:do not|don't)\s+(?:know|use)|\b(?:want|plan|planning)\s+to\s+learn)\s*$", before):
+            continue
+        yield match
 
 
 # Bir teknolojinin CV'de geçmesi, dayandığı temel beceriyi de karşılar.
 IMPLIES: dict[str, tuple[str, ...]] = {
-    "FastAPI": ("Python", "REST"),
+    "FastAPI": ("Python",),
     "Django": ("Python",),
     "Flask": ("Python",),
-    "NestJS": ("Node.js", "TypeScript"),
-    "Next.js": ("React", "JavaScript", "TypeScript"),
+    "NestJS": ("Node.js",),
+    "Next.js": ("React",),
     "React": ("JavaScript",),
     "Vue": ("JavaScript",),
     "PostgreSQL": ("SQL",),
@@ -97,7 +119,7 @@ def extract_skills(text: str) -> list[str]:
     folded = fold(text)
     found: list[str] = []
     for canonical, aliases in SKILL_LEXICON:
-        if any(_contains(folded, fold(alias)) for alias in aliases):
+        if any(next(positive_occurrences(folded, fold(alias)), None) for alias in aliases):
             found.append(canonical)
     return found
 
@@ -117,7 +139,7 @@ def canonicalize_required(skills: list[str]) -> list[str]:
             ),
             item,
         )
-        if match not in resolved:
+        if fold(match) not in {fold(value) for value in resolved}:
             resolved.append(match)
     return resolved
 
@@ -141,7 +163,7 @@ def _semantic_score(job_text: str, cv_text: str) -> float:
     try:
         # İki belgede IDF, ortak kelimelerin ağırlığını düşürür. Örtüşmeyi
         # göstermek için terim frekansı üzerinden kosinüs kullanıyoruz.
-        matrix = TfidfVectorizer(ngram_range=(1, 2), use_idf=False).fit_transform(documents)
+        matrix = TfidfVectorizer(preprocessor=fold, ngram_range=(1, 2), use_idf=False, binary=True).fit_transform(documents)
         value = float(cosine_similarity(matrix[0], matrix[1])[0][0])
     except ValueError:
         value = 0.0
@@ -158,7 +180,11 @@ def match_required_skills(cv_text: str, required_skills: list[str]) -> dict:
     for skill in required:
         aliases = next((aliases for name, aliases in SKILL_LEXICON if name == skill), (skill,))
         needles = (skill, *aliases)
-        found = skill in expanded or any(_contains(folded_cv, fold(needle)) for needle in needles)
+        # An explicit denial of the target takes precedence over an inferred
+        # relation (e.g. "FastAPI ... Python bilmiyorum").
+        target_seen = any(_contains(folded_cv, fold(needle)) for needle in needles)
+        direct = any(next(positive_occurrences(folded_cv, fold(needle)), None) for needle in needles)
+        found = direct or (not target_seen and skill in expanded)
         if found:
             matched.append(skill)
         else:
@@ -174,12 +200,15 @@ def match_cv(cv_text: str, description: str, required_skills: list[str]) -> dict
     skill_ratio = (len(matched) / len(required)) if required else 0.0
     job_text = f"{description}\n{' '.join(required)}"
     semantic = _semantic_score(job_text, cv_text)
-    # Yetkinlik örtüşmesi baskın; TF-IDF kosinüs benzerliği semantik katman.
-    combined = 0.7 * skill_ratio + 0.3 * semantic
+    # Explicit skill coverage and binary term overlap, not semantic understanding.
+    skill_weight, text_weight = scoring_weights(required)
+    combined = skill_weight * skill_ratio + text_weight * semantic
     score = int(round(max(0.0, min(1.0, combined)) * 100))
     extra = [skill for skill in present if skill not in required][:12]
 
-    if score >= 80:
+    if not required:
+        tone = "İlanda yetkinlik listesi tanımlanmadığı için yalnızca metin benzerliği hesaplandı."
+    elif score >= 80:
         tone = "Pozisyonla güçlü bir örtüşme var."
     elif score >= 60:
         tone = "CV metni ile pozisyon gereksinimleri arasında kısmi bir örtüşme var."
@@ -187,7 +216,7 @@ def match_cv(cv_text: str, description: str, required_skills: list[str]) -> dict
         tone = "Aranan yetkinliklerin önemli bir kısmı CV'de görünmüyor."
 
     gap = ", ".join(missing[:4]) if missing else "aranan tüm yetkinlikler için metinsel eşleşme bulundu"
-    summary = (
+    summary = tone if not required else (
         f"{tone} Aranan {len(required)} yetkinliğin {len(matched)} tanesi bulundu. "
         f"CV’de eşleşme bulunamayan gereksinimler: {gap}." if missing else
         f"{tone} Aranan {len(required)} yetkinliğin {len(matched)} tanesi için metinsel eşleşme bulundu."
@@ -202,3 +231,7 @@ def match_cv(cv_text: str, description: str, required_skills: list[str]) -> dict
         "extra_skills": extra,
         "summary": summary,
     }
+
+
+def scoring_weights(required: list[str]) -> tuple[float, float]:
+    return (0.7, 0.3) if required else (0.0, 1.0)

@@ -67,6 +67,6 @@ def test_gap_matches_scoring_with_aliases_and_indirect_skills():
 
 
 def test_multi_hop_inference_is_explicit():
-    row=explain("NestJS ile API geliştirdim.",["TypeScript"])["skills"][0]
-    assert row["inference_path"] == ["NestJS","TypeScript"]
-    assert row["evidence"]["match"] == "NestJS"
+    row=explain("Next.js ile API geliştirdim.",["JavaScript"])["skills"][0]
+    assert row["inference_path"] == ["Next.js","React","JavaScript"]
+    assert row["evidence"]["match"] == "Next.js"

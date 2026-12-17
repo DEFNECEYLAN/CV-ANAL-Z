@@ -14,6 +14,16 @@ MAX_FILES=20
 MAX_BYTES=50*1024*1024
 MIME={".pdf":"application/pdf",".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",".txt":"text/plain; charset=utf-8"}
 
+
+def document_text(doc):
+    # Re-read library originals with the current parser. Older cached extraction
+    # must not make a new analysis or application silently use missing tables.
+    # Historical submitted applications keep their saved text and scores.
+    try:
+        return extract_text(doc.filename, doc.content)
+    except Exception as exc:
+        raise HTTPException(422,"Kayıtlı CV okunamadı. Metin içeren güncel bir kopyasını yükleyin.") from exc
+
 def owned_cv(db,user,cv_id,with_content=False):
     if not 0<cv_id<=2147483647: raise HTTPException(404,"CV bulunamadı")
     query=db.query(CandidateCV).filter(CandidateCV.id==cv_id,CandidateCV.candidate_user_id==user["user_id"])

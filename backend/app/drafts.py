@@ -10,7 +10,7 @@ from .database import get_db
 from .models import ApplicationDraft,Application,Job,CandidateCV
 from .security import current_user
 from .job_workflow import get_job,require_open,lock_open_job,snapshot
-from .cv_library import owned_cv
+from .cv_library import owned_cv,document_text
 from .matcher import match_cv
 from .cv_parser import split_sections
 
@@ -107,8 +107,9 @@ def submit_draft(draft_id:int,body:SubmitDraft,user=Depends(candidate),db:Sessio
     lock_open_job(db,job.id,job.version)
     if db.query(ApplicationDraft).filter(ApplicationDraft.id==row.id,ApplicationDraft.version==body.expected_version,ApplicationDraft.submitted_application_id.is_(None)).update({"version":body.expected_version+1},synchronize_session=False)!=1:
         db.rollback();raise HTTPException(409,"Taslak güncellenmiş veya gönderilmiş. Kaydı yeniden yükleyin.")
-    result=match_cv(document.extracted_text,job.description,json.loads(job.skills_json or "[]"))
-    item=Application(job_id=job.id,candidate_user_id=user["user_id"],full_name=row.full_name,email=user["sub"],cv_filename=document.filename,cv_content=document.content,cv_text=document.extracted_text,cover_letter=row.cover_letter,job_snapshot_json=json.dumps(snapshot(job),ensure_ascii=False),sections_json=json.dumps(split_sections(document.extracted_text),ensure_ascii=False),score=result["score"],skill_score=result["skill_score"],semantic_score=result["semantic_score"],matched_json=json.dumps(result["matched_skills"]),missing_json=json.dumps(result["missing_skills"]),extra_json=json.dumps(result["extra_skills"]),summary=result["summary"],stage="basvuru")
+    text=document_text(document)
+    result=match_cv(text,job.description,json.loads(job.skills_json or "[]"))
+    item=Application(job_id=job.id,candidate_user_id=user["user_id"],full_name=row.full_name,email=user["sub"],cv_filename=document.filename,cv_content=document.content,cv_text=text,cover_letter=row.cover_letter,job_snapshot_json=json.dumps(snapshot(job),ensure_ascii=False),sections_json=json.dumps(split_sections(text),ensure_ascii=False),score=result["score"],skill_score=result["skill_score"],semantic_score=result["semantic_score"],matched_json=json.dumps(result["matched_skills"]),missing_json=json.dumps(result["missing_skills"]),extra_json=json.dumps(result["extra_skills"]),summary=result["summary"],stage="basvuru")
     db.add(item);db.flush();db.refresh(row);row.submitted_application_id=item.id;row.submission_request_id=str(body.request_id);row.updated_at=datetime.utcnow()
     try:db.commit()
     except IntegrityError:db.rollback();raise HTTPException(409,"Gönderim tamamlanamadı. Taslağı yeniden kontrol edin.")

@@ -1,13 +1,15 @@
 """Read-only comparisons grounded in a single job snapshot."""
 from .matcher import match_cv
 from .explanation import explain_cv
+from .cv_library import document_text
 
 
 def analyze_document(doc, basis):
-    result = match_cv(doc.extracted_text, basis["description"], basis["skills"])
+    text = document_text(doc)
+    result = match_cv(text, basis["description"], basis["skills"])
     return {**result, "cv_id": doc.id, "cv_title": doc.title,
             "cv_filename": doc.filename, "job_id": basis["id"], "job_basis": basis,
-            "explanation": explain_cv(doc.extracted_text, basis["description"], basis["skills"], result)}
+            "explanation": explain_cv(text, basis["description"], basis["skills"], result)}
 
 
 def evidence_key(entry):

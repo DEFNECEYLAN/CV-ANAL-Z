@@ -1,14 +1,31 @@
 from io import BytesIO
 from zipfile import ZipFile
 from pathlib import Path
+import re
+import unicodedata
 
 
 SECTION_KEYS = (
-    ("deneyim", ("deneyim", "iş deneyimi", "is deneyimi", "work experience", "experience", "çalışma")),
-    ("egitim", ("eğitim", "egitim", "education", "öğrenim", "ogrenim", "üniversite")),
-    ("projeler", ("proje", "projects", "projeler")),
-    ("yetenekler", ("yetenek", "beceri", "skills", "teknoloji", "competenc")),
+    ("deneyim", ("deneyim", "deneyimler", "iş deneyimi", "iş deneyimleri", "is deneyimi", "work experience", "professional experience", "experience", "çalışma deneyimi")),
+    ("egitim", ("eğitim", "egitim", "eğitim bilgileri", "education", "öğrenim", "ogrenim")),
+    ("projeler", ("proje", "projects", "projeler", "kişisel projeler", "personal projects")),
+    ("yetenekler", ("yetenek", "yetenekler", "beceri", "beceriler", "skills", "technical skills", "teknik yetkinlikler", "yetkinlikler", "teknolojiler", "competencies")),
 )
+
+
+def _word_blocks(container):
+    """Keep paragraph/table order, including nested and merged table cells."""
+    from docx.text.paragraph import Paragraph
+    for block in container.iter_inner_content():
+        if isinstance(block, Paragraph):
+            yield block.text
+        else:
+            seen = set()
+            for row in block.rows:
+                for cell in row.cells:
+                    if cell._tc not in seen:
+                        seen.add(cell._tc)
+                        yield from _word_blocks(cell)
 
 
 def extract_text(filename: str, payload: bytes) -> str:
@@ -27,6 +44,8 @@ def extract_text(filename: str, payload: bytes) -> str:
     if suffix == ".pdf":
         from pypdf import PdfReader
         reader = PdfReader(BytesIO(payload))
+        if reader.is_encrypted:
+            raise ValueError("Şifreli PDF okunamaz. Şifresiz bir kopyasını yükleyin.")
         if len(reader.pages) > 30:
             raise ValueError("CV en fazla 30 sayfa olabilir.")
         pages = [(page.extract_text() or "") for page in reader.pages]
@@ -34,15 +53,29 @@ def extract_text(filename: str, payload: bytes) -> str:
     elif suffix == ".docx":
         from docx import Document
         document = Document(BytesIO(payload))
-        text = "\n".join(p.text for p in document.paragraphs)
+        blocks = list(_word_blocks(document))
+        seen_parts = set()
+        for section in document.sections:
+            for part in (section.header, section.footer):
+                if part.part not in seen_parts:
+                    seen_parts.add(part.part)
+                    blocks.extend(_word_blocks(part))
+        text = "\n".join(blocks)
     elif suffix == ".txt":
-        text = payload.decode("utf-8", errors="ignore")
+        if payload.startswith((b"\xff\xfe", b"\xfe\xff")):
+            text = payload.decode("utf-16")
+        else:
+            try:
+                text = payload.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                text = payload.decode("cp1254")
     else:
         raise ValueError("Yalnızca PDF, DOCX veya TXT özgeçmiş yüklenebilir.")
 
     if len(text) > 100000:
         raise ValueError("CV metni çok uzun.")
-    text = text.replace("\x00", " ").strip()
+    text = unicodedata.normalize("NFC", text).replace("\r\n", "\n").replace("\r", "\n")
+    text = text.replace("\x00", " ").replace("\u00ad", "").replace("\u200b", "").replace("\xa0", " ").strip()
     if len(text) < 40:
         raise ValueError("Dosyadan yeterli metin çıkmadı. Taranmış görüntü PDF'leri bu sürümde okunamaz.")
     return text
@@ -55,11 +88,12 @@ def split_sections(text: str) -> dict[str, str]:
         line = raw.strip()
         if not line:
             continue
-        lowered = line.casefold()
+        lowered = re.sub(r"\s+", " ", line.casefold()).strip(" :–—-•\t")
+        lowered = lowered.replace("\u0307", "")
         switched = False
         if len(line) < 48:
             for key, needles in SECTION_KEYS:
-                if any(needle in lowered for needle in needles):
+                if lowered in needles:
                     current = key
                     switched = True
                     break

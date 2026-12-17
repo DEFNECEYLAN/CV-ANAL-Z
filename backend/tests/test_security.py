@@ -49,6 +49,35 @@ def job(hr):
     assert published.status_code == 200
     return draft["id"]
 
+
+def test_library_docx_reanalysis_and_submission_use_original_tables(clients):
+    from io import BytesIO
+    from docx import Document
+    from app.models import CandidateCV
+    hr,a,b=clients
+    jid=job(hr)
+    book=Document()
+    book.add_paragraph("Özgeçmiş sahibi Alice. Kurumsal geliştirme deneyimi.")
+    book.add_table(rows=1,cols=1).cell(0,0).text="Python ve SQL ile servis geliştirdim."
+    buffer=BytesIO();book.save(buffer)
+    uploaded=a.post("/candidate/cvs",data={"title":"Tablolu CV"},files={"cv":("cv.docx",buffer.getvalue(),"application/vnd.openxmlformats-officedocument.wordprocessingml.document")})
+    assert uploaded.status_code==201
+    cid=uploaded.json()["document"]["id"]
+    gen=app.dependency_overrides[get_db]();db=next(gen)
+    cached=db.get(CandidateCV,cid);cached.extracted_text="Eski okuyucu tablodaki yetkinlikleri atladı.";db.commit();gen.close()
+    assert b.get(f"/candidate/cvs/{cid}").status_code==404
+    assert "Python" in a.get(f"/candidate/cvs/{cid}").json()["extracted_text"]
+    analyzed=a.post(f"/candidate/cvs/{cid}/analyze",json={"job_id":jid,"job_version":2})
+    assert analyzed.status_code==200
+    assert analyzed.json()["matched_skills"]==["Python","SQL"]
+    assert a.get("/candidate/applications").json()["items"]==[]
+    submitted=a.post("/applications",data={"job_id":jid,"job_version":2,"cv_id":cid,"full_name":"Alice","email":"alice@example.com"})
+    assert submitted.status_code==200
+    assert submitted.json()["score"]==analyzed.json()["score"]
+    assert "Python" in submitted.json()["cv_text"]
+    saved=hr.get(f"/applications/{submitted.json()['id']}").json()
+    assert saved["explanation"]["scoring"]["matches_saved_score"]
+
 def test_permissions_and_exam_ownership(clients):
     hr,a,b=clients
     assert a.get("/applications").status_code == 403

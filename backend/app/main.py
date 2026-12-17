@@ -43,7 +43,7 @@ from .explanation import explain_cv
 from .cv_comparison import analyze_document, compare_documents
 from .process_history import record_transition, timeline
 from .candidate_tracking import migrate_candidate_ownership, owns_exam
-from .cv_library import owned_cv, metadata as cv_metadata, store_cv, parse_upload, MIME, MAX_FILES, MAX_BYTES, MAX_FILE_BYTES
+from .cv_library import document_text, owned_cv, metadata as cv_metadata, store_cv, parse_upload, MIME, MAX_FILES, MAX_BYTES, MAX_FILE_BYTES
 from .job_workflow import migrate_job_workflow, job_state, snapshot, application_basis, get_job, require_open, lock_open_job, edit_job, save_revision, repeated_revision
 from .models import Application, Assessment, ExamAnswer, ExamQuestion, Job, User, RecruiterReview, JobRevision, CandidateCV, ApplicationDraft
 from .security import COOKIE, ORIGINS, PRODUCTION, DUMMY_HASH, hash_password, verify_password, current_user, issue_session, rate_principal
@@ -480,8 +480,9 @@ def compare_library_cvs(body:CVComparisonBody,user:dict=Depends(require_candidat
 
 @app.get("/candidate/cvs/{cv_id}")
 def get_library_cv(cv_id:int,user:dict=Depends(require_candidate),db:Session=Depends(get_db)):
-    doc=owned_cv(db,user,cv_id)
-    return {**cv_metadata(doc),"extracted_text":doc.extracted_text,"sections":json.loads(doc.sections_json)}
+    doc=owned_cv(db,user,cv_id,with_content=True)
+    text=document_text(doc)
+    return {**cv_metadata(doc),"extracted_text":text,"sections":split_sections(text)}
 
 
 @app.get("/candidate/cvs/{cv_id}/download")
@@ -704,7 +705,7 @@ async def create_application(
         raise HTTPException(422,"Başvuru için tek bir CV dosyası veya kütüphane belgesi seçin.")
     if cv_id is not None:
         document=owned_cv(db,user,cv_id,with_content=True)
-        filename,payload,text=document.filename,document.content,document.extracted_text
+        filename,payload,text=document.filename,document.content,document_text(document)
     else:
         filename,payload,text=await parse_upload(cv)
 

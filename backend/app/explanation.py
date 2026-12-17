@@ -1,8 +1,7 @@
 """Ground explanations in extracted CV text, preserving stored scores."""
 from collections import deque
-import re
 
-from .matcher import SKILL_LEXICON, IMPLIES, _contains, fold, match_cv, match_required_skills, _semantic_score
+from .matcher import SKILL_LEXICON, IMPLIES, fold, match_cv, match_required_skills, _semantic_score, positive_occurrences, scoring_weights
 
 
 def _needles(skill):
@@ -12,14 +11,9 @@ def _needles(skill):
 
 def _evidence(text: str, skill: str, folded: str, mapping: list[int]) -> dict | None:
     # Search the full extracted text first, as the scoring algorithm does.
-    needle = next((n for n in _needles(skill) if _contains(folded, fold(n))), None)
-    if needle is None:
-        return None
     # Map normalized positions back to original Unicode characters. This keeps
     # excerpts exact with Turkish casing, combining accents and emoji.
-    normalized = fold(needle)
-    pattern = re.escape(normalized) if " " in normalized or any(c in normalized for c in ".#+/") else rf"(?<![a-z0-9]){re.escape(normalized)}(?![a-z0-9])"
-    match = re.search(pattern, folded)
+    match = next((match for n in _needles(skill) for match in positive_occurrences(folded, fold(n))), None)
     if match is None or not mapping:
         return None
     start, end = mapping[match.start()], mapping[match.end() - 1] + 1
@@ -60,7 +54,7 @@ def explain_cv(text: str, description: str, required: list[str], saved: dict) ->
     for index, char in enumerate(text):
         mapping.extend([index] * len(fold(char)))
     for skill in required:
-        evidence = _evidence(text, skill, folded, mapping)
+        evidence = _evidence(text, skill, folded, mapping) if skill in classification["matched"] else None
         path = []
         status = "direct" if evidence else "missing"
         if not evidence and skill in classification["matched"]:
@@ -76,19 +70,20 @@ def explain_cv(text: str, description: str, required: list[str], saved: dict) ->
     skill_ratio = len(classification["matched"]) / len(required) if required else 0.0
     similarity = _semantic_score(f"{description}\n{' '.join(required)}", text)
     consistent = all(current[key] == saved.get(key) for key in ("score", "skill_score", "semantic_score"))
+    skill_weight, text_weight = scoring_weights(required)
     return {
-        "method": "cv-text-match-v1",
+        "method": "cv-text-match-v2",
         "required_count": len(required),
         "direct_count": sum(e["status"] == "direct" for e in entries),
         "inferred_count": sum(e["status"] == "inferred" for e in entries),
         "missing_count": sum(e["status"] == "missing" for e in entries),
         "skills": entries,
         "scoring": {
-            "skill_weight": 70, "text_weight": 30,
+            "skill_weight": int(skill_weight * 100), "text_weight": int(text_weight * 100),
             "skill_value": round(skill_ratio * 100, 2),
             "text_value": round(similarity * 100, 2),
-            "skill_contribution": round(skill_ratio * 70, 2),
-            "text_contribution": round(similarity * 30, 2),
+            "skill_contribution": round(skill_ratio * skill_weight * 100, 2),
+            "text_contribution": round(similarity * text_weight * 100, 2),
             "current_score": current["score"],
             "saved_score": saved["score"],
             "matches_saved_score": consistent,
