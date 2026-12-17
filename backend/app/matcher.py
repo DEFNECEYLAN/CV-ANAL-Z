@@ -301,6 +301,8 @@ def match_cv(cv_text: str, description: str, required_skills: list[str]) -> dict
         tone = "Pozisyonla güçlü bir örtüşme var."
     elif score >= 60:
         tone = "CV metni ile pozisyon gereksinimleri arasında kısmi bir örtüşme var."
+    elif not missing:
+        tone = "Aranan beceri adları CV metninde bulunuyor; kullanım anlatımı sınırlı olduğu için katkıları azaltıldı."
     else:
         tone = "Aranan yetkinliklerin önemli bir kısmı CV'de görünmüyor."
 

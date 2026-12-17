@@ -64,6 +64,7 @@ def test_keyword_list_receives_half_credit_without_claiming_missing_skills():
     assert all(row["credit"]==0.5 for row in report["skills"])
     assert result["score"]<=65  # 35 skill contribution + at most 30 text.
     assert "yarım katkı" in result["summary"]
+    assert "önemli bir kısmı CV'de görünmüyor" not in result["summary"]
 
 
 def test_repeated_keywords_and_headings_do_not_manufacture_usage():
