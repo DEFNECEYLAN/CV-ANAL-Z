@@ -119,20 +119,7 @@ def test_calendar_ownership_escaping_folding_and_cancellation(clients):
     assert hr.post(f"/applications/{aid}/interviews/{iid}/cancel",json={"request_id":str(uuid4()),"expected_version":1,"reason":"Adayla görüşülerek oturum iptal edildi."}).status_code==200
     cancelled=a.get(path).text;assert "STATUS:CANCELLED" in cancelled and f"UID:{uid}" in cancelled and "SEQUENCE:2" in cancelled
 
-def test_reports_role_filters_and_measured_waits(clients):
-    hr,a,b=clients;aid=submitted(hr,a)
-    assert a.get("/recruiter/reports").status_code==403
-    report=hr.get("/recruiter/reports");assert report.status_code==200,report.text
-    assert report.json()["total_applications"]==1
-    assert report.json()["stages"][0]["measured_wait_count"]==1
-    assert hr.get("/recruiter/reports?start=2026-12-20&end=2026-12-01").status_code==422
-    assert hr.get("/recruiter/reports?job_id=2147483647").json()["total_applications"]==0
-    assert hr.patch(f"/applications/{aid}/stage",json={"request_id":str(uuid4()),"expected_stage":"basvuru","stage":"mulakat","reason":"Görüşme için teknik deneyim ayrıntılı incelenecek."}).status_code==200
-    report=hr.get("/recruiter/reports").json();assert report["stages"][0]["completed_transitions"]==1
-    assert next(stage for stage in report["stages"] if stage["stage"]=="mulakat")["measured_wait_count"]==1
-    assert report["jobs"][0]["active"]==1
-    assert report["jobs"][0]["interviews"]==1
-    assert hr.patch(f"/applications/{aid}/stage",json={"request_id":str(uuid4()),"expected_stage":"mulakat","stage":"teklif","reason":"Değerlendirmeler tamamlandı, aday için teklif hazırlandı."}).status_code==200
-    result=hr.get("/recruiter/reports").json()
-    assert result["jobs"][0]["active"]==0 and result["jobs"][0]["interviews"]==0
-    assert result["jobs"][0]["offers"]==1
+
+def test_recruiter_reports_endpoint_is_removed(clients):
+    hr,a,b=clients
+    for client in [hr,a,b]:assert client.get("/recruiter/reports").status_code==404

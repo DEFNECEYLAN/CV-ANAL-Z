@@ -1,3 +1,4 @@
+import {acceptedPrivacyState} from "./support/privacy";
 import {analyzeAndApply} from "./support/flow";
 import {execFileSync} from "node:child_process";
 import {backendPython} from "./support/python";
@@ -77,7 +78,7 @@ with SessionLocal() as db:
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({path:"../work/analysis-candidate-mobile.png",fullPage:true});
-  const context=await browser.newContext({viewport:{width:1440,height:1000}});
+  const context=await browser.newContext({storageState:acceptedPrivacyState,viewport:{width:1440,height:1000}});
   const hr=await context.newPage();
   await hr.goto("/giris");
   await hr.getByLabel("E-posta adresi").fill("verification-hr@example.com");

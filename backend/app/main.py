@@ -30,7 +30,7 @@ from .gap import build_gap
 from .matcher import match_cv
 from .accounts import router as accounts_router
 from .drafts import router as drafts_router
-from .reporting import router as reporting_router
+from .calendar import router as calendar_router
 from .notifications import router as notifications_router
 from .notification_events import assessment_submitted
 from .withdrawals import router as withdrawals_router,lock_active_application
@@ -62,7 +62,7 @@ app = FastAPI(title="CvDoJo", version="1.0.0", lifespan=lifespan,
               docs_url=None if PRODUCTION else "/docs", redoc_url=None)
 app.include_router(accounts_router)
 app.include_router(drafts_router)
-app.include_router(reporting_router)
+app.include_router(calendar_router)
 app.include_router(interviews_router)
 app.include_router(interview_workspace_router)
 app.include_router(messages_router)
@@ -124,13 +124,13 @@ async def account_validation_error(request: Request, error: RequestValidationErr
 
 class LoginBody(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=1, max_length=128)
+    password: str = Field(min_length=1)
 
 from .password_policy import validate_new_password
 
 class RegisterBody(LoginBody):
     name: str = Field(min_length=3, max_length=120)
-    password: str = Field(min_length=12, max_length=128)
+    password: str = Field(min_length=8)
 
     @field_validator("password")
     @classmethod

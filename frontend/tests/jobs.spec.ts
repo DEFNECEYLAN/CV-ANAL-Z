@@ -1,3 +1,4 @@
+import {acceptedPrivacyState} from "./support/privacy";
 import {analyzeAndApply} from "./support/flow";
 import {execFileSync} from "node:child_process";
 import {backendPython} from "./support/python";
@@ -39,7 +40,7 @@ with SessionLocal() as db:
  await editor.getByLabel("Yetkinlikler (virgülle)",{exact:true}).fill("Python, SQL");
  await editor.getByRole("button",{name:"Değişiklikleri kaydet",exact:true}).click();
  await expect(editor.getByRole("status")).toContainText("İlan güncellendi");
- const context=await browser.newContext();const candidate=await context.newPage();
+ const context=await browser.newContext({storageState:acceptedPrivacyState});const candidate=await context.newPage();
  await candidate.goto("/giris");await candidate.getByRole("button",{name:"Aday hesabı oluşturun",exact:true}).click();await candidate.getByLabel("Ad soyad").fill("İlan Başvuru Adayı");await candidate.getByLabel("E-posta adresi").fill(`job-candidate-${Date.now()}@example.com`);await candidate.getByLabel("Şifre",{exact:true}).fill("Jobs-Candidate-Password!7");await candidate.getByRole("button",{name:"Aday hesabı oluştur",exact:true}).click();await expect(candidate).toHaveURL(/\/aday\/ozet$/);await candidate.getByRole("link",{name:"Pozisyonlar",exact:true}).click();
  await expect(candidate).toHaveURL(/\/aday$/);await candidate.goto("/aday");await candidate.getByRole("button",{name:new RegExp(title)}).click();
  const cv={name:"ozgecmis.txt",mimeType:"text/plain",buffer:Buffer.from("Python ve SQL ile backend servisleri ve kurum içi uygulamalar geliştirdim.")};

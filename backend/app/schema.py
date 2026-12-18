@@ -17,6 +17,6 @@ def require_schema(engine):
     inspector=inspect(engine)
     if set(Base.metadata.tables)-set(inspector.get_table_names()):
         raise RuntimeError("Veritabanı şeması hazır değil. Önce python -m scripts.init_database çalıştırın.")
-    for table,columns in {"applications":{"cv_content","cover_letter"},"interviews":{"purpose"},"users":{"email_verified_at"}}.items():
+    for table,columns in {"applications":{"cv_content","cover_letter"},"interviews":{"purpose"},"users":{"email_verified_at","first_name","last_name","birth_date","phone"}}.items():
         if not columns<={c["name"] for c in inspector.get_columns(table)}:
             raise RuntimeError("Veritabanı şeması eski. Önce python -m scripts.init_database çalıştırın.")

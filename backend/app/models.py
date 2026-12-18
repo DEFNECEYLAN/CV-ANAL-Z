@@ -15,6 +15,10 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(128))
     role: Mapped[str] = mapped_column(String(20))  # recruiter | candidate
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime,nullable=True)
+    first_name: Mapped[str | None] = mapped_column(String(60),nullable=True)
+    last_name: Mapped[str | None] = mapped_column(String(60),nullable=True)
+    birth_date: Mapped[date | None] = mapped_column(Date,nullable=True)
+    phone: Mapped[str | None] = mapped_column(String(32),nullable=True)
 
 
 class Job(Base):

@@ -99,7 +99,7 @@ export default function LoginPage() {
           {errors.email && <p id="email-error" className="auth-field-error">{errors.email}</p>}
           <label htmlFor="password">Şifre</label>
           <div className="auth-password">
-            <input ref={passwordRef} id="password" name="password" type={visible ? "text" : "password"} autoComplete={register ? "new-password" : "current-password"} autoCapitalize="none" spellCheck={false} value={password} onChange={e => {setPassword(e.target.value);setErrors(old=>({...old,password:undefined}));}} minLength={register ? 12 : 1} maxLength={128} required aria-invalid={!!errors.password} aria-describedby={[register ? "password-help" : "", errors.password ? "password-error" : ""].filter(Boolean).join(" ") || undefined}/>
+            <input ref={passwordRef} id="password" name="password" type={visible ? "text" : "password"} autoComplete={register ? "new-password" : "current-password"} autoCapitalize="none" spellCheck={false} value={password} onChange={e => {setPassword(e.target.value);setErrors(old=>({...old,password:undefined}));}} minLength={register ? 8 : 1}  required aria-invalid={!!errors.password} aria-describedby={[register ? "password-help" : "", errors.password ? "password-error" : ""].filter(Boolean).join(" ") || undefined}/>
             <button type="button" className="auth-password-toggle" aria-label={visible ? "Şifreyi gizle" : "Şifreyi göster"} aria-controls="password" aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? "Gizle" : "Göster"}</button>
           </div>
           {register && <PasswordRules id="password-help" value={password}/>}

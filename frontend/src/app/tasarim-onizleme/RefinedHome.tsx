@@ -44,7 +44,7 @@ export default function HomePage() {
         </section>
         <section className="recruiter-strip"><div><p className="eyebrow"><ProcessIcon kind="team"/>İNSAN KAYNAKLARI İÇİN</p><h2>Adayları aynı çerçevede değerlendirin.</h2><p>İlanları, CV uyumunu ve değerlendirme sonuçlarını başvuru aşamalarıyla birlikte takip edin.</p></div><Link href="/giris" className="portal-button outline">İK paneline giriş <span aria-hidden>↗</span></Link></section>
       </main>
-      <footer className="portal-footer"><Brand/><p>İşe hazırlık ve yetkinlik değerlendirme platformu</p><span>Analizler karar destek amacı taşır.</span></footer>
+      <div className="portal-footer"><Brand/><p>İşe hazırlık ve yetkinlik değerlendirme platformu</p><span>Analizler karar destek amacı taşır.</span></div>
     </div>
   );
 }

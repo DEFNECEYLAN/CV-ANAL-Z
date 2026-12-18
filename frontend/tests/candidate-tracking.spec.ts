@@ -1,3 +1,4 @@
+import {acceptedPrivacyState} from "./support/privacy";
 import {analyzeAndApply} from "./support/flow";
 import {execFileSync} from "node:child_process";
 import {backendPython} from "./support/python";
@@ -31,7 +32,7 @@ with SessionLocal() as db:
  const applied=page.waitForResponse(r=>r.url().endsWith("/api/applications")&&r.request().method()==="POST");await analyzeAndApply(page);const application=await (await applied).json();
  await page.getByRole("link",{name:/Kaydedilen başvuruyu takip et/}).click();await expect(page.getByRole("heading",{name:title,exact:true})).toBeVisible();await expect(page.getByRole("heading",{name:"Başvuru alındı",exact:true})).toBeVisible();await expect(page.getByRole("heading",{name:"Puanın arkasında ne var?",exact:true})).toBeVisible();
  await page.reload();await expect(page.getByRole("region",{name:"Değerlendirmeye esas ilan koşulları"})).toBeVisible();
- const hr=await browser.newContext();const headers={"X-CVDoJo-Request":"1"};
+ const hr=await browser.newContext({storageState:acceptedPrivacyState});const headers={"X-CVDoJo-Request":"1"};
  expect((await hr.request.post("/api/auth/login",{headers,data:{email:"tracking-hr@example.com",password:"Tracking-HR-Password!7"}})).ok()).toBe(true);
  const examResponse=await hr.request.post(`/api/applications/${application.id}/exam`,{headers});expect(examResponse.ok()).toBe(true);const exam=await examResponse.json();
  expect((await hr.request.post(`/api/applications/${application.id}/reviews`,{headers,data:{request_id:randomUUID(),note:"PRIVATE_HR_INTERVIEW_DO_NOT_EXPOSE",decision:"advance",rationale:"PRIVATE_HR_DECISION_DO_NOT_EXPOSE"}})).ok()).toBe(true);

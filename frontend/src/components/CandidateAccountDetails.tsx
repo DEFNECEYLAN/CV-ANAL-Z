@@ -1,0 +1,21 @@
+"use client";
+import {useRef,useState,type FormEvent} from "react";
+import {api} from "@/lib/api";
+import {ACCOUNT_DETAILS_UPDATED} from "@/lib/workspace-events";
+import type {AccountInfo} from "@/lib/types";
+
+function draftOf(account:AccountInfo){const parts=account.name.trim().split(/\s+/);return {first_name:account.first_name??(parts.length>1?parts.slice(0,-1).join(" "):parts[0]),last_name:account.last_name??(parts.length>1?parts.at(-1)!:""),birth_date:account.birth_date??"",phone:account.phone??""};}
+export function CandidateAccountDetails({account,onSaved}:{account:AccountInfo;onSaved:(value:AccountInfo)=>void}){
+ const [draft,setDraft]=useState(()=>draftOf(account));const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");const lock=useRef(false);
+ const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Istanbul",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+ function field(key:keyof typeof draft,value:string){setDraft(old=>({...old,[key]:value}));setError("");setNotice("");}
+ async function save(event:FormEvent<HTMLFormElement>){event.preventDefault();if(lock.current)return;setError("");setNotice("");
+  const value={...draft,first_name:draft.first_name.normalize("NFC").trim().replace(/\s+/g," "),last_name:draft.last_name.normalize("NFC").trim().replace(/\s+/g," "),phone:draft.phone.trim()};
+  for(const key of ["first_name","last_name"] as const){if(!value[key]||[...value[key]].length>60||!/[\p{L}]/u.test(value[key])||!/^[\p{L}\p{M} '\-’]+$/u.test(value[key])){setError("Ad ve soyad alanlarını harflerle doldurun; her alan en fazla 60 karakter olabilir.");event.currentTarget.querySelector<HTMLInputElement>(`[name=${key}]`)?.focus();return;}}
+  if([...(value.first_name+" "+value.last_name)].length>120){setError("Ad ve soyad toplamı 120 karakteri aşamaz.");return;}
+  if(value.birth_date&&(value.birth_date<"1900-01-01"||value.birth_date>today||!/^\d{4}-\d{2}-\d{2}$/.test(value.birth_date))){setError("Geçerli, gelecekte olmayan bir doğum tarihi girin.");return;}
+  const digits=value.phone.replace(/\D/g,"");if(value.phone&&(!/^\+?[0-9 ()-]+$/.test(value.phone)||digits.length<7||digits.length>15||value.phone.length>32)){setError("Telefon numarası 7–15 rakam içermeli; başında + kullanılabilir.");return;}
+  lock.current=true;setBusy(true);try{const saved=await api.saveAccount({...value,birth_date:value.birth_date||null});setDraft(draftOf(saved));onSaved(saved);window.dispatchEvent(new Event(ACCOUNT_DETAILS_UPDATED));setNotice("Hesap bilgileriniz güncellendi.");}catch(e){setError(e instanceof Error?e.message:"Hesap bilgileri güncellenemedi. Bilgileriniz formda korunuyor.");}finally{lock.current=false;setBusy(false);}
+ }
+ return <form className="business-card business-form account-details-form" onSubmit={save} noValidate aria-label="Kişisel hesap bilgileri"><h2>Kişisel bilgileriniz</h2><p>Adınızı ve iletişim bilgilerinizi güncelleyin. Doğum tarihi ve telefon alanları isteğe bağlıdır.</p><fieldset disabled={busy}><div className="account-details-grid"><div><label htmlFor="account-first-name">Ad</label><input id="account-first-name" name="first_name" autoComplete="given-name" maxLength={60} required value={draft.first_name} onChange={e=>field("first_name",e.target.value)}/></div><div><label htmlFor="account-last-name">Soyad</label><input id="account-last-name" name="last_name" autoComplete="family-name" maxLength={60} required value={draft.last_name} onChange={e=>field("last_name",e.target.value)}/></div><div><label htmlFor="account-birth-date">Doğum tarihi</label><input id="account-birth-date" name="birth_date" type="date" autoComplete="bday" min="1900-01-01" max={today} value={draft.birth_date} onChange={e=>field("birth_date",e.target.value)}/></div><div><label htmlFor="account-phone">Telefon / İletişim numarası</label><input id="account-phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={32} placeholder="+90 5XX XXX XX XX" value={draft.phone} onChange={e=>field("phone",e.target.value)}/></div></div><button className="portal-button small" type="submit">{busy?"Kaydediliyor…":"Bilgilerimi kaydet"}</button></fieldset>{error&&<p role="alert" className="business-error">{error}</p>}{notice&&<p role="status" className="business-notice">{notice}</p>}</form>;
+}

@@ -1,0 +1,24 @@
+body {display:flex;flex-direction:column;min-height:100dvh;}
+.site-content{flex:1;min-width:0;}
+.site-footer{width:100%;margin-top:24px;color:var(--muted);font-size:12px;}
+.site-footer>div{max-width:1480px;margin:auto;padding:20px clamp(18px,3vw,44px);border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;}
+.site-footer button{min-height:44px;color:var(--accent);text-decoration:underline;text-underline-offset:4px;}
+.privacy-dialog{width:min(640px,calc(100vw - 32px));max-height:calc(100dvh - 32px);margin:auto;padding:28px;border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:5px;background:var(--card);color:var(--ink);overflow-y:auto;box-shadow:0 20px 70px #25262926;}
+.privacy-dialog::backdrop{background:#25262985;}
+.privacy-dialog[open]{display:flex;flex-direction:column;}
+.privacy-dialog>header{flex-shrink:0;}
+.privacy-dialog-content{min-height:0;overflow-y:auto;overscroll-behavior:contain;}
+.privacy-dialog h2{font-size:26px;line-height:1.4;font-weight:500;margin:12px 0;}
+.privacy-dialog h2:focus{outline:none;}
+.privacy-dialog h3{font-size:14px;font-weight:500;margin:20px 0 8px;}
+.privacy-dialog p{font-size:13px;line-height:1.9;color:var(--muted);overflow-wrap:anywhere;}
+.privacy-dialog a{color:var(--accent);text-decoration:underline;}
+.privacy-ack-help{margin-top:20px;border-top:1px solid var(--line);padding-top:16px;}
+.privacy-dialog-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:24px;flex-shrink:0;}
+.privacy-dialog-actions button{min-height:48px;max-width:100%;padding:12px 18px;border:1px solid var(--line);border-radius:3px;font-size:13px;}
+.privacy-dialog-actions .privacy-accept{background:var(--accent);border-color:var(--accent);color:white;font-weight:500;}
+.privacy-dialog button:focus-visible,.site-footer button:focus-visible{outline:3px solid var(--accent);outline-offset:3px;}
+.account-details-form{margin:24px 0;}
+.account-details-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px;}
+@media(max-width:650px){.privacy-dialog{padding:22px;}.privacy-dialog-actions{flex-direction:column;}.privacy-dialog-actions button{width:100%;}.account-details-grid{grid-template-columns:minmax(0,1fr);}.site-footer>div{align-items:flex-start;flex-direction:column;gap:4px;}}
+@media(max-height:500px){.privacy-dialog[open]{display:block;}.privacy-dialog-content{overflow-y:visible;}}

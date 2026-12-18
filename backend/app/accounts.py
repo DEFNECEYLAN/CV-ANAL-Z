@@ -1,10 +1,10 @@
 """Password updates and one-use, expiring email actions; never return secrets."""
-import hashlib,os,secrets,smtplib,ssl,logging
-from datetime import datetime,timedelta
+import hashlib,os,secrets,smtplib,ssl,logging,re,unicodedata
+from datetime import datetime,timedelta,date,timezone
 from email.message import EmailMessage
 from urllib.parse import urlparse
 from fastapi import APIRouter,BackgroundTasks,Depends,HTTPException,Response
-from pydantic import BaseModel,ConfigDict,EmailStr,Field,field_validator
+from pydantic import BaseModel,ConfigDict,EmailStr,Field,field_validator,model_validator
 from sqlalchemy.orm import Session
 from .database import get_db
 from .models import User,AuthSession,AccountAction
@@ -17,8 +17,8 @@ GENERIC="Bilgiler uygunsa bağlantı kayıtlı e-posta adresinize gönderilecekt
 
 class PasswordBody(BaseModel):
     model_config=ConfigDict(extra="forbid")
-    current_password:str=Field(min_length=1,max_length=128)
-    new_password:str=Field(min_length=12,max_length=128)
+    current_password:str=Field(min_length=1)
+    new_password:str=Field(min_length=8)
     _password_policy=field_validator("new_password")(validate_new_password)
 
 class EmailBody(BaseModel):
@@ -30,7 +30,7 @@ class TokenBody(BaseModel):
     token:str=Field(min_length=32,max_length=200)
 
 class ResetBody(TokenBody):
-    new_password:str=Field(min_length=12,max_length=128)
+    new_password:str=Field(min_length=8)
     _password_policy=field_validator("new_password")(validate_new_password)
 
 def mail_ready():
@@ -65,7 +65,63 @@ def clear_cookie(response):response.delete_cookie(COOKIE,path="/",secure=PRODUCT
 @router.get("/account")
 def account(user=Depends(current_user),db:Session=Depends(get_db)):
     row=db.get(User,user["user_id"])
-    return {"name":row.name,"email":row.email,"email_verified":row.email_verified_at is not None,"email_service_ready":mail_ready()}
+    return account_dict(row)
+
+
+def account_dict(row):
+    parts=row.name.rsplit(" ",1)
+    return {"name":row.name,"email":row.email,"role":row.role,
+            "first_name":row.first_name if row.first_name is not None else parts[0],
+            "last_name":row.last_name if row.last_name is not None else parts[1] if len(parts)>1 else "",
+            "birth_date":row.birth_date.isoformat() if row.birth_date else None,"phone":row.phone or "",
+            "email_verified":row.email_verified_at is not None,"email_service_ready":mail_ready()}
+
+
+class AccountDetailsBody(BaseModel):
+    model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
+    first_name:str=Field(min_length=1,max_length=60)
+    last_name:str=Field(min_length=1,max_length=60)
+    birth_date:date|None=None
+    phone:str=Field(default="",max_length=32)
+
+    @field_validator("first_name","last_name")
+    @classmethod
+    def valid_name(cls,value):
+        value=unicodedata.normalize("NFC"," ".join(value.split()))
+        if not any(char.isalpha() for char in value) or any(not(unicodedata.category(char).startswith(("L","M")) or char in " '-’") for char in value):
+            raise ValueError("Ad ve soyad yalnızca harf, boşluk, kesme işareti veya tire içerebilir.")
+        return value
+
+    @field_validator("birth_date")
+    @classmethod
+    def valid_birth_date(cls,value):
+        today=datetime.now(timezone(timedelta(hours=3))).date()
+        if value and (value>today or value.year<1900):raise ValueError("Geçerli, gelecekte olmayan bir doğum tarihi girin.")
+        return value
+
+    @field_validator("phone")
+    @classmethod
+    def valid_phone(cls,value):
+        if not value:return ""
+        if not re.fullmatch(r"\+?[0-9 ()-]+",value) or not 7<=len(re.sub(r"\D","",value))<=15:
+            raise ValueError("Telefon numarası 7–15 rakam içermeli; başında + kullanılabilir.")
+        return ("+" if value.startswith("+") else "")+re.sub(r"\D","",value)
+
+    @model_validator(mode="after")
+    def combined_name(self):
+        if len(self.first_name+" "+self.last_name)>120:raise ValueError("Ad ve soyad toplamı 120 karakteri aşamaz.")
+        return self
+
+
+@router.patch("/account")
+def update_account(body:AccountDetailsBody,user=Depends(current_user),db:Session=Depends(get_db)):
+    if user["role"]!="candidate":raise HTTPException(403,"Bu bilgiler aday hesabından güncellenebilir.")
+    row=db.get(User,user["user_id"])
+    row.first_name=body.first_name;row.last_name=body.last_name;row.name=body.first_name+" "+body.last_name
+    if "birth_date" in body.model_fields_set:row.birth_date=body.birth_date
+    if "phone" in body.model_fields_set:row.phone=body.phone or None
+    db.commit();db.refresh(row)
+    return account_dict(row)
 
 @router.get("/auth/email-service")
 def email_service():return {"available":mail_ready()}

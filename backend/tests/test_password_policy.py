@@ -8,7 +8,7 @@ from test_security import clients
 
 @pytest.mark.parametrize("value",[
     "Short7!", "alllowercase7!", "ALLUPPERCASE7!", "NoDigitsHere!",
-    "NoSymbolsHere77", "NoSymbols Here77", "Aa7!" + "x" * 125,
+    "NoSymbolsHere77", "NoSymbols Here77",
 ])
 def test_new_password_rules_apply_on_server_without_echoing_credentials(clients,value):
     _,candidate,_=clients
@@ -24,7 +24,7 @@ def test_new_password_rules_apply_on_server_without_echoing_credentials(clients,
         assert "PrivateOldCredential" not in response.text
         assert all("input" not in error and "ctx" not in error for error in response.json()["detail"])
 
-@pytest.mark.parametrize("value",["GoodPassword77!","Geçerli-Şifre77!","İıAa56789012.","Aa7!"+"x"*124])
+@pytest.mark.parametrize("value",["GoodPassword77!","Geçerli-Şifre77!","İıAa56789012.","Aa7!"+"x"*4096, "Aa1!bcde"])
 def test_valid_passwords_and_turkish_letters_are_supported(value):
     assert validate_new_password(value)==value
 

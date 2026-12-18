@@ -59,7 +59,7 @@ Canlı `/api/auth/email-service` kontrolünde gönderim yapılandırması hazır
 
 - Mevcut masaüstü tasarımı korunur; mobilde tanıtım metni yerine marka ve ana sayfaya dönüş görünür. Form, sayfanın başında açılır.
 - Giriş ekranı aday ve İK hesapları için ortaktır. Yeni kayıt yalnızca aday hesabı oluşturur; İK hesabının kurum yöneticisi tarafından tanımlandığı açıklanır.
-- Şifre varsayılan olarak gizlidir; göster/gizle kontrolü ve şifre yöneticisi için otomatik doldurma bilgileri bulunur. Kayıt şifresi en az 12 karakterdir.
+- Şifre varsayılan olarak gizlidir; göster/gizle kontrolü ve şifre yöneticisi için otomatik doldurma bilgileri bulunur. Kayıt şifresi en az 8 karakterdir.
 - Eksik veya geçersiz alanların yanında Türkçe açıklama gösterilir; odak ilk hatalı alana geçer. Sunucu hatasında bilgiler korunur ve tekrar denenebilir.
 - İstek sırasında alanlar ve kayıt/giriş geçişi kilitlenir; yinelenen gönderim engellenir. Sayfadan ayrıldıktan sonra gelen cevap yönlendirme başlatmaz. Başarılı işlemde aday veya İK çalışma alanına geçilir.
 - Ad ve e-posta alanlarının kenar boşlukları temizlenir; şifre aynen gönderilir. Sunucudaki kimlik doğrulama ve oturum güvenliği kuralları korunur.
@@ -103,7 +103,7 @@ Canlı `/api/auth/email-service` kontrolünde gönderim yapılandırması hazır
 - Aday alanındaki CvDoJo amblemi özete gider. Zaten özet açıkken amblem bu ekranın verilerini yeniden yükler; oturum kapanmaz ve tanıtım sayfasına gidilmez. İK amblemi İK panosuna döner. Kamuya açık sayfalardaki marka bağlantısı ana sayfaya gitmeye devam eder.
 - Adayın adına tıklandığında `/aday/profil/onizleme` açılır. Bu ekran yalnızca oturum sahibinin kaydedilmiş profilini gösterir; düzenleme alanı yoktur. Düzenleme “Profilim” bölümündedir. Paylaşım kapalı olduğunda da aday kendi profilini görebilir.
 - Mülakatlar ve başvuru taslaklarında başvuru listesine dönüş bağlantısı her zaman üstte görünür; boş listeye bağlı değildir.
-- Yeni şifreler 12–128 karakter, küçük harf, büyük harf, rakam ve özel karakter koşullarını karşılar. Kayıt, değiştirme ve sıfırlamada canlı koşul listesi ve sunucu doğrulaması aynıdır; Türkçe harfler desteklenir. Mevcut giriş şifreleri değiştirilmez ve girişe yeni karmaşıklık zorunluluğu uygulanmaz. Şifre alanlarına ait doğrulama cevaplarında ham girdi geri döndürülmez.
+- Yeni şifreler en az 8 karakter (alan üst sınırı olmadan), küçük harf, büyük harf, rakam ve özel karakter koşullarını karşılar. Kayıt, değiştirme ve sıfırlamada canlı koşul listesi ve sunucu doğrulaması aynıdır; Türkçe harfler desteklenir. Mevcut giriş şifreleri değiştirilmez ve girişe yeni karmaşıklık zorunluluğu uygulanmaz. Şifre alanlarına ait doğrulama cevaplarında ham girdi geri döndürülmez.
 - İK ilan kartlarında özet metinler sınırlı satırda ve ilk dört yetkinlikle gösterilir; diğer yetkinliklerin sayısı belirtilir. Kartların ilk görünümde genişliği ve yüksekliği eşittir. Tam ilan düzenleme ve geçmiş ekranlarında erişilebilir; geçmiş açıldığında ayrıntı için alan genişleyebilir.
 - Bildirim merkezi sade filtre paneli, tür simgesi, belirgin okunmamış göstergesi, tarih ve ilgili kayda gitme işlemiyle düzenlendi. Okundu ve toplu okundu işlemlerinin kapsamı korunur; bildirim sayısı ile hesap genelindeki okunmamış sayısı ayrı açıklanır.
 - Tarayıcı testleri için eski kayıtları içeren yalnızca `work/browser-verification.db` arşivlendi ve boş test veritabanıyla yeniden başlandı. Gerçek veritabanı ve hesap şifreleri değiştirilmedi.

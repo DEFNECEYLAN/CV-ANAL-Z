@@ -5,7 +5,6 @@ const cvDocument={id:7,title:"Güncel özgeçmiş",filename:"cv.txt",byte_size:1
 const library={items:[cvDocument],used_bytes:120,max_files:20,max_bytes:50*1024*1024,max_file_bytes:5*1024*1024};
 const job={id:10,title:"Backend Geliştirici",department:"Mühendislik",level:"Junior",location:"İstanbul / Hibrit",description:"Python ve SQL ile kurumsal servis geliştirme.",skills:["Python","SQL"],status:"published",version:1,application_count:1};
 const row={id:20,job_id:10,job_title:job.title,full_name:"Deniz Aday",email:"deniz@example.com",stage:"basvuru",created_at:"2026-12-01T10:00:00Z",score:78,exam_id:null,exam_score:null,exam_status:null};
-const report={generated_at:"2026-12-01T10:00:00Z",start:null,end:null,total_applications:1,outcomes:{offers:0,rejected:0,withdrawn:0},stages:[{stage:"basvuru",count:1,average_current_wait_days:2,measured_wait_count:1,average_completed_days:null,completed_transitions:0}],jobs:[{job_id:10,title:job.title,applications:1,active:1,interviews:0,offers:0,rejected:0,withdrawn:0}]};
 
 async function setup(page:Page,role="candidate"){
  await page.route("**/api/**",route=>{
@@ -16,28 +15,12 @@ async function setup(page:Page,role="candidate"){
    "/notifications":{items:[],unread_count:0,latest_id:0,next_cursor:null},
    "/candidate/profile":profile,"/candidate/cvs":library,
    "/candidate/interviews":{items:[],next_offset:null},
-   "/recruiter/jobs":[job],"/recruiter/reports":report,
+   "/recruiter/jobs":[job],
    "/applications":[row],"/stats":{jobs:1,applications:1,average_score:78,advanced:0},
   };
   return route.fulfill(path in data?{json:data[path]}:{status:404,json:{detail:"Kontrol kaydı bulunamadı."}});
  });
 }
-
-test("edited report filters prevent exporting a report for the previous selection",async({page})=>{
- await setup(page,"recruiter");
- await page.goto("/ik/raporlar");
- const csv=page.getByRole("button",{name:"CSV indir",exact:true});
- await expect(csv).toBeEnabled();
- await page.getByLabel("Başvuru başlangıç tarihi",{exact:true}).fill("2026-11-01");
- await expect(csv).toBeDisabled();
- await expect(page.getByRole("status").filter({hasText:"Filtreler değişti"})).toBeVisible();
- await page.getByRole("button",{name:"Raporu getir",exact:true}).click();
- await expect(csv).toBeEnabled();
- await page.getByLabel("Başvuru bitiş tarihi",{exact:true}).fill("2026-10-01");
- await page.getByRole("button",{name:"Raporu getir",exact:true}).click();
- await expect(page.getByRole("alert").filter({hasText:"Başlangıç tarihi"})).toBeFocused();
- await expect(page.getByRole("heading",{name:"Nerede bekleme var?",exact:true})).toBeVisible();
-});
 
 test("a confirmed CV upload remains confirmed when refreshing its list fails",async({page})=>{
  await setup(page);let writes=0,reads=0;
@@ -108,7 +91,7 @@ test("notification pagination retries its cursor while preserving already loaded
 for(const role of ["candidate","recruiter"]){
  test(`${role} screens fit narrow viewports and respect reduced motion`,async({page})=>{
   test.setTimeout(90000);await setup(page,role);await page.emulateMedia({reducedMotion:"reduce"});
-  const paths=role==="candidate"?["/aday/profil","/aday/cvler","/aday/mulakatlar","/aday/bildirimler"]:["/ik","/ik/ilanlar","/ik/raporlar","/ik/bildirimler"];
+  const paths=role==="candidate"?["/aday/profil","/aday/cvler","/aday/mulakatlar","/aday/bildirimler"]:["/ik","/ik/ilanlar","/ik/bildirimler"];
   const errors:string[]=[];page.on("pageerror",error=>errors.push(error.message));
   for(const path of paths){
    await page.goto(path);await expect(page.getByRole("heading",{level:1})).toBeVisible();

@@ -1,0 +1,37 @@
+/* Touch targets for the existing workspaces; desktop layout is unchanged. */
+@media (max-width: 900px) {
+  :is(.candidate-shell, .recruiter-shell) main button {
+    min-height: 44px;
+    min-width: 44px;
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  :is(.candidate-shell, .recruiter-shell) main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea) {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  :is(.candidate-shell, .recruiter-shell) main summary {
+    min-height: 44px;
+    padding-block: 10px;
+  }
+
+  .profile-page .profile-item-editor header button {
+    padding: 10px 8px;
+  }
+
+  :is(.candidate-shell, .recruiter-shell) main label:has(> input:is([type="checkbox"], [type="radio"])) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding-block: 8px;
+  }
+
+  :is(.candidate-shell, .recruiter-shell) main input:is([type="checkbox"], [type="radio"]) {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+}

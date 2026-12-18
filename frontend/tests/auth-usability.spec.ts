@@ -15,7 +15,7 @@ test("invalid fields explain the correction without sending credentials", async 
   await page.getByRole("button", {name:"Aday hesabı oluştur",exact:true}).click();
   await expect(page.getByLabel("Ad soyad")).toBeFocused();
   await expect(page.locator("#email-error")).toContainText("Geçerli bir e-posta");
-  await expect(page.locator("#password-error")).toContainText("en az 12 karakter");
+  await expect(page.locator("#password-error")).toContainText("en az 8 karakter");
   expect(requests).toBe(0);
 });
 

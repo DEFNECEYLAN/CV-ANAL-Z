@@ -1,5 +1,5 @@
 import type {AttendanceInput,InterviewWorkspace,WorksheetInput,InterviewWorksheet,WorksheetHistory} from "./types";
-import type {ApplicationDraft,DraftInput,AccountInfo,RecruiterReport} from "./types";
+import type {ApplicationDraft,DraftInput,AccountInfo} from "./types";
 import type { NotificationSummary, NotificationPage, NotificationKind, ApplicationWithdrawal, SavedPosition, SavedPositionPage, SavedPositionView, CandidateProfile, ProfileData, ApplicationProfile, ConversationMessage, MessagePage, Interview, InterviewInput, InterviewChange, InterviewPage, InterviewAgenda, InterviewHistory, CVComparison, CVDocument, CVLibrary, CVPreview, PrivateCVAnalysis, CandidateApplicationPage, CandidateApplicationDetail, JobInput, JobUpdate, JobHistoryPage, StageChangeInput, TimelinePage, ReviewPage, RecruiterReview, ReviewInput, CandidateComparison, Application, ExamLink, ExamPaper, Job, Session, Stats } from "./types";
 
 export const API = "/api";
@@ -69,6 +69,7 @@ function request<T>(path:string,init?:RequestInit,token?:string):Promise<T>{
 
 export const api = {
   account:()=>request<AccountInfo>("/account"),
+  saveAccount:(body:{first_name:string;last_name:string;birth_date:string|null;phone:string})=>request<AccountInfo>("/account",{method:"PATCH",body:JSON.stringify(body)}),
   changePassword:(body:{current_password:string;new_password:string})=>request<{ok:boolean}>("/account/password",{method:"POST",body:JSON.stringify(body)}),
   emailService:()=>request<{available:boolean}>("/auth/email-service"),
   requestPasswordReset:(email:string)=>request<{message:string}>("/auth/password/forgot",{method:"POST",body:JSON.stringify({email})}),
@@ -80,7 +81,6 @@ export const api = {
   saveDraft:(jobId:number,body:DraftInput)=>request<ApplicationDraft>(`/candidate/jobs/${jobId}/draft`,{method:"PUT",body:JSON.stringify(body)}),
   deleteDraft:(id:number,version:number)=>request<{ok:boolean}>(`/candidate/drafts/${id}?expected_version=${version}`,{method:"DELETE"}),
   submitDraft:(id:number,body:{expected_version:number;job_version:number;request_id:string})=>request<Application>(`/candidate/drafts/${id}/submit`,{method:"POST",body:JSON.stringify(body)}),
-  recruiterReport:(params:{start:string;end:string;job_id:string})=>{const query=new URLSearchParams();for(const [key,value] of Object.entries(params))if(value)query.set(key,value);return request<RecruiterReport>(`/recruiter/reports?${query}`);},
   notifications: (view:"all"|"unread"="all",kind:NotificationKind|"all"="all",before?:number) => request<NotificationPage>(`/notifications?view=${view}&kind=${kind}${before?`&before_id=${before}`:""}`),
   notificationSummary: () => request<NotificationSummary>("/notifications/unread-count"),
   readNotification: (id:number) => request<NotificationSummary&{id:number;read_at:string}>(`/notifications/${id}/read`,{method:"PUT"}),
