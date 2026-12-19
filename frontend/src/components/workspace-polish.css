@@ -1,0 +1,75 @@
+/* Shared workspace chrome; the existing burgundy/cream tokens remain authoritative. */
+:is(.candidate-shell,.recruiter-shell) {min-width:0;overflow:visible;}
+html :is(.candidate-shell,.recruiter-shell)>:is(.candidate-header,.recruiter-header) {position:relative;overflow:visible;z-index:35;background:var(--paper);}
+.candidate-shell .candidate-header-account {display:flex;justify-content:flex-end;gap:18px;}
+.workspace-account-menu {position:relative;min-width:0;max-width:220px;}
+.workspace-account-menu>summary {display:flex;align-items:center;gap:10px;min-height:44px;list-style:none;cursor:pointer;font-size:13px;color:var(--ink);}
+.workspace-account-menu>summary::-webkit-details-marker {display:none;}
+.workspace-account-menu>summary::after {content:none;}
+.recruiter-account .workspace-account-menu>summary::after {content:none;}
+.workspace-account-menu>summary>span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.workspace-account-menu>summary>svg {flex-shrink:0;}
+.workspace-account-options {position:absolute;inset:auto 0 auto auto;top:calc(100% + 8px);z-index:40;width:220px;max-width:calc(100vw - 36px);padding:6px;border:1px solid var(--line);border-radius:3px;background:var(--card);box-shadow:0 6px 18px #25262912;}
+.workspace-account-options :is(a,button) {display:block;width:100%;min-height:44px;padding:12px;border:0;text-align:left;font-size:12px;color:var(--ink);text-decoration:none;}
+.workspace-account-options :is(a,button):hover {background:var(--accent-tint);color:var(--accent);}
+.workspace-account-menu>summary:focus-visible {outline:2px solid var(--accent);outline-offset:3px;}
+:is(.candidate-header,.recruiter-header) .notification-badge {display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:44px;padding:8px;color:var(--accent);text-decoration:none;flex-shrink:0;}
+.recruiter-account .notification-badge {width:auto;margin:0;padding:8px;}
+.notification-badge .notification-count {display:inline-flex;align-items:center;justify-content:center;min-width:18px;min-height:18px;padding:2px 4px;line-height:1;font-size:10px;}
+.notification-center .notification-read-state {display:inline-flex;align-items:center;padding:4px 8px;border:1px solid var(--line);border-radius:3px;background:var(--paper);color:var(--muted);}
+.notification-center .notification-read-state[data-unread=true] {border-color:var(--accent-line);background:var(--accent-tint);color:var(--accent);}
+.recruiter-table .recruiter-score-badge {display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap;padding:5px 8px;border:1px solid var(--line);border-radius:3px;font-variant-numeric:tabular-nums;}
+.recruiter-table .recruiter-score-badge strong {font-size:21px;line-height:1.3;}
+.recruiter-score-badge>span {font-size:11px;color:var(--muted);}
+.application-repeat {display:block;width:fit-content;margin-top:8px;padding:3px 7px;border:1px solid var(--accent-line);border-radius:3px;font-size:10px;line-height:1.6;color:var(--accent);background:var(--accent-tint);font-weight:400;}
+.recruiter-clickable-row {cursor:pointer;}
+.recruiter-table .recruiter-clickable-row:hover,.recruiter-table .recruiter-clickable-row:focus-within {background:var(--accent-tint);}
+.recruiter-shell .recruiter-table tbody th>a {display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;text-decoration:none;}
+.recruiter-shell .recruiter-table tbody th>a:hover {background:transparent;text-decoration:underline;text-underline-offset:4px;}
+.recruiter-shell .recruiter-table thead th:nth-child(1){width:6%;}
+.recruiter-shell .recruiter-table thead th:nth-child(2){width:25%;}
+.recruiter-shell .recruiter-table thead th:nth-child(3){width:21%;}
+.recruiter-shell .recruiter-table thead th:nth-child(4){width:10%;}
+.recruiter-table .comparison-checkbox>span {display:none;}
+.recruiter-table .recruiter-stage-control select {margin:0;}
+.job-workflow .job-list-workspace .job-list {align-items:stretch;grid-auto-rows:auto;}
+.job-workflow .job-record {align-self:stretch;}
+.job-workflow .job-record>.job-record-meta {min-height:1.9em;}
+.job-workflow .job-record>.job-record-actions {margin-top:auto;}
+.job-workflow .job-record>.job-next-step {min-height:3.8em;}
+.job-workflow .job-record:has(.job-history) {height:auto;}
+.profile-resource-links {display:flex;gap:12px 24px;flex-wrap:wrap;margin:12px 0 24px;font-size:12px;color:var(--accent);}
+.profile-resource-links a {display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:4px;}
+.profile-page .profile-section-links {position:sticky;top:0;z-index:10;background:var(--paper);padding:10px 0;}
+.profile-form-section,.profile-sharing {scroll-margin-top:110px;}
+.profile-heading-actions {align-items:center;}
+.profile-page #profile-save-help {margin:12px 0 24px;}
+.application-tools {display:flex;gap:12px 24px;flex-wrap:wrap;margin:12px 0 20px;font-size:12px;color:var(--muted);}
+.application-tools a {display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:4px;}
+.application-progress {display:flex;list-style:none;padding:0;margin:24px 0;gap:6px;}
+.application-progress>li {flex:1;min-width:0;font-size:10px;line-height:1.7;color:var(--muted);}
+.application-progress>li>span:first-child {display:block;height:3px;margin-bottom:8px;background:var(--line);}
+.application-progress>li[data-reached=true]>span:first-child {background:var(--accent);}
+.application-progress>li[aria-current=step] {color:var(--accent);font-weight:500;}
+.application-terminal {font-size:12px;margin:20px 0;color:var(--muted);border-left:2px solid var(--line);padding-left:12px;}
+.auth-entry .auth-notice {border:0;margin-top:20px;padding:0;line-height:1.8;}
+.auth-entry .auth-switch {padding-bottom:8px;overflow:visible;}
+.auth-entry .auth-form {padding-bottom:20px;}
+.site-footer {flex-shrink:0;}
+@media(min-width:1201px){.profile-page .profile-section-links{top:92px;}.profile-form-section,.profile-sharing{scroll-margin-top:200px;}html :is(.candidate-shell,.recruiter-shell)>:is(.candidate-header,.recruiter-header){position:sticky;top:0;}}
+@media(max-width:600px){
+ .candidate-shell .candidate-header-account,.recruiter-account {display:flex;justify-content:space-between;gap:12px;}
+ .workspace-account-menu {max-width:calc(100% - 65px);}
+ .profile-page .profile-section-links {position:static;}
+ .application-progress {gap:4px;}
+ .application-progress>li {font-size:9px;overflow-wrap:anywhere;}
+ .notification-center .notification-read-state {flex-basis:auto;}
+}
+
+.job-workflow .job-list:has(.job-history) .job-record{align-self:start;height:auto;}
+
+.account-identity{padding:20px 0;margin:20px 0;border-block:1px solid var(--line);scroll-margin-top:120px;}
+.account-identity h2{font-size:18px;margin-bottom:16px;}
+.account-identity dl{display:flex;flex-wrap:wrap;gap:14px 40px;}
+.account-identity dt{font-size:11px;color:var(--muted);margin-bottom:6px;}
+.account-identity dd{font-size:13px;overflow-wrap:anywhere;}

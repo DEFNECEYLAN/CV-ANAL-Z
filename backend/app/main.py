@@ -1,3 +1,4 @@
+from .locations import job_location
 import json
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
@@ -13,6 +14,7 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile, Req
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import request_validation_exception_handler
+from .names import person_name
 from pydantic import BaseModel, EmailStr, Field, StrictInt, ConfigDict, model_validator, field_validator
 from sqlalchemy.exc import IntegrityError
 from starlette.responses import JSONResponse, StreamingResponse
@@ -132,6 +134,13 @@ class RegisterBody(LoginBody):
     name: str = Field(min_length=3, max_length=120)
     password: str = Field(min_length=8)
 
+    @field_validator("name")
+    @classmethod
+    def normalize_name(cls,value):
+        value=person_name(value)
+        if not 3<=len(value)<=120:raise ValueError("Ad soyad 3–120 karakter arasında olmalı.")
+        return value
+
     @field_validator("password")
     @classmethod
     def password_policy(cls, value: str) -> str:
@@ -151,6 +160,11 @@ class JobBody(BaseModel):
     work_mode: Literal["unspecified","onsite","hybrid","remote"] = "unspecified"
     employment_type: Literal["unspecified","full_time","part_time","contract","internship"] = "unspecified"
     application_deadline: date | None = None
+
+    @model_validator(mode="after")
+    def consistent_location(self):
+        self.location=job_location(self.location,self.work_mode)
+        return self
 
     @field_validator("skills","preferred_skills")
     @classmethod
@@ -254,7 +268,7 @@ def job_dict(job: Job, application_count: int | None = None) -> dict:
         "title": job.title,
         "department": job.department,
         "level": job.level,
-        "location": job.location,
+        "location": job_location(job.location,job.work_mode),
         "description": job.description,
         "skills": json.loads(job.skills_json or "[]"),
         "preferred_skills": json.loads(job.preferred_skills_json or "[]"),
@@ -284,7 +298,7 @@ def application_dict(item: Application, include_explanation: bool = True) -> dic
         "job_id": item.job_id,
         "job_title": basis["title"],
         "job_basis": basis,
-        "full_name": item.full_name,
+        "full_name": person_name(item.full_name),
         "email": item.email,
         "cv_filename": item.cv_filename,
         "cover_letter":item.cover_letter,
@@ -369,7 +383,7 @@ def login(body: LoginBody, response: Response, db: Session = Depends(get_db)):
 
 @app.post("/auth/register", status_code=201)
 def register(body: RegisterBody, response: Response, db: Session = Depends(get_db)):
-    user = User(name=body.name.strip(), email=body.email.lower(), password_hash=hash_password(body.password), role="candidate")
+    user = User(name=person_name(body.name), email=body.email.lower(), password_hash=hash_password(body.password), role="candidate")
     db.add(user)
     try:
         db.commit()
@@ -697,7 +711,7 @@ async def create_application(
     if email.strip().lower() != user["sub"]:
         raise HTTPException(403, "Yalnızca kendi hesabınızla başvuru yapabilirsiniz.")
     require_open(job,job_version)
-    name = full_name.strip()
+    name = person_name(full_name)
     if len(name) < 3 or len(name) > 160 or len(email) > 180 or "@" not in email:
         raise HTTPException(status_code=422, detail="Ad ve geçerli bir e-posta gerekli")
 

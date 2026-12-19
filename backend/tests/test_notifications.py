@@ -15,7 +15,7 @@ def alerts(client,kind="all"):
 
 def test_message_notifications_are_private_and_not_message_read_receipts(clients):
     hr,a,b=clients;aid=submitted(hr,a)
-    assert a.get("/notifications/unread-count").json()=={"unread_count":0,"latest_id":0}
+    assert a.get("/notifications/unread-count").json()=={"unread_count":0,"latest_id":0,"unread_by_kind":{}}
     request_id=str(uuid4());message=send(hr,aid,"İK tarafından paylaşılan özel mesaj içeriği.",request_id).json()
     page=alerts(a);assert page["unread_count"]==1 and len(page["items"])==1
     item=page["items"][0];assert item["kind"]=="message" and item["href"]==f"/aday/basvurular/{aid}#mesajlar"

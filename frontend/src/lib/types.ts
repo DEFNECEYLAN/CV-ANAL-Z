@@ -195,8 +195,8 @@ export type ApplicationWithdrawal={application_id:number;from_stage:string;stage
 
 export type NotificationKind="message"|"stage"|"interview"|"withdrawal"|"assessment";
 export type InboxNotification={id:number;kind:NotificationKind;title:string;body:string;created_at:string;read_at:string|null;href:string};
-export type NotificationSummary={unread_count:number;latest_id:number};
-export type NotificationPage=NotificationSummary&{items:InboxNotification[];next_cursor:number|null};
+export type NotificationSummary={unread_count:number;latest_id:number;unread_by_kind?:Partial<Record<NotificationKind,number>>};
+export type NotificationPage=NotificationSummary&{matching_unread_count?:number;items:InboxNotification[];next_cursor:number|null};
 
 export type ApplicationDraft={id:number;job_id:number;job_title:string;job_version:number;current_job_version:number|null;cv_id:number|null;cv_title:string|null;full_name:string;cover_letter:string;version:number;available:boolean;updated_at:string};
 export type DraftInput={request_id:string;expected_version:number;job_version:number;cv_id:number|null;full_name:string;cover_letter:string};

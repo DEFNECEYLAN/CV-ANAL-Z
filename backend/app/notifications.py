@@ -29,7 +29,8 @@ def visible(db,user):
 def summary(db,user):
     query=visible(db,user)
     latest_id=query.with_entities(func.max(Notification.id)).scalar() or 0
-    return {"unread_count":query.filter(Notification.id<=latest_id,Notification.read_at.is_(None)).count(),"latest_id":latest_id}
+    counts=dict(query.with_entities(Notification.kind,func.count(Notification.id)).filter(Notification.id<=latest_id,Notification.read_at.is_(None)).group_by(Notification.kind).all())
+    return {"unread_count":sum(counts.values()),"latest_id":latest_id,"unread_by_kind":counts}
 
 
 def pack(row,user):
@@ -51,7 +52,7 @@ def inbox(view:Literal["all","unread"]="all",kind:NotificationKind="all",before_
     if kind!="all":query=query.filter(Notification.kind==kind)
     if before_id is not None:query=query.filter(Notification.id<before_id)
     rows=query.order_by(Notification.id.desc()).limit(limit+1).all()
-    return {"items":[pack(row,user) for row in rows[:limit]],"next_cursor":rows[limit-1].id if len(rows)>limit else None,**snapshot}
+    return {"items":[pack(row,user) for row in rows[:limit]],"next_cursor":rows[limit-1].id if len(rows)>limit else None,"matching_unread_count":snapshot["unread_count"] if kind=="all" else snapshot["unread_by_kind"].get(kind,0),**snapshot}
 
 
 @router.put("/notifications/{notification_id}/read")

@@ -5,6 +5,7 @@ import {useEffect,useRef,useState} from "react";
 import {api,ApiError} from "@/lib/api";
 import type {CandidateApplicationPage} from "@/lib/types";
 import {candidateStages,candidateStage,candidateStageHint,candidateDate} from "@/lib/candidate-status";
+import {ApplicationProgress} from "@/components/ApplicationProgress";
 import {CandidateExamLink} from "@/components/CandidateExamLink";
 import "./applications.css";
 
@@ -46,14 +47,14 @@ export default function MyApplications(){
  }
  return <div className="candidate-applications applications-reviewed">
   <header className="candidate-page-heading"><p className="eyebrow">ADAY ÇALIŞMA ALANI</p><h1>Başvurularım</h1><p>Başvurunuzun aşamasını ve sıradaki adımı takip edin.</p></header>
-  <nav className="flow-resources" aria-label="Başvuru araçları"><Link href="/aday/mulakatlar">Mülakatlarım</Link><Link href="/aday/taslaklar">Başvuru taslaklarım ↗</Link></nav>
+  <nav className="application-tools" aria-label="Başvuru araçları"><Link href="/aday/mulakatlar">Mülakatlarım</Link><Link href="/aday/taslaklar">Başvuru taslaklarım ↗</Link></nav>
   <div className="candidate-list-toolbar"><label htmlFor="candidate-stage-filter">Başvuru durumu<select id="candidate-stage-filter" value={filter} onChange={e=>changeFilter(e.target.value)}><option value="">Tüm başvurular</option>{candidateStages.map(stage=><option key={stage.value} value={stage.value}>{stage.label}</option>)}</select></label><button type="button" className="review-more" disabled={loading||more} onClick={()=>setRevision(value=>value+1)}>Durumları yenile</button></div>
   {error&&<div role="alert" className="candidate-message"><p>{error}</p>{current&&<p>Son yüklenen liste gösteriliyor. Durumlar güncel olmayabilir.</p>}<button type="button" onClick={()=>setRevision(value=>value+1)}>Yeniden dene</button></div>}
   <p role="status" className="applications-list-status">{loading?"Başvurularınız yükleniyor…":current?`${current.items.length} başvuru gösteriliyor · En yeni başvuru önce`:""}</p>
   {!loading&&!error&&current?.items.length===0&&<div className="candidate-empty"><h2>{filter?"Bu aşamada başvurunuz bulunmuyor.":"Henüz bir başvurunuz yok."}</h2><p>{filter?"Diğer aşamalardaki başvurularınızı görmek için filtreyi kaldırın.":"Pozisyon seçip CV analizinizi inceledikten sonra başvurunuzu gönderebilirsiniz."}</p>{filter?<button type="button" className="portal-button small" onClick={()=>changeFilter("")}>Tüm başvuruları göster</button>:<Link href="/aday" className="portal-button small">Pozisyonları inceleyin <span aria-hidden>↗</span></Link>}</div>}
   <div className="candidate-application-list" aria-label="Başvuru listesi" aria-busy={loading}>{current?.items.map(application=><article key={application.id} aria-labelledby={`application-title-${application.id}`}>
-   <header><div><p className="eyebrow">BAŞVURU #{application.id}</p><h2 id={`application-title-${application.id}`}><Link href={`/aday/basvurular/${application.id}`}>{application.job_title}</Link></h2><time dateTime={application.created_at}>Başvuru: {candidateDate(application.created_at)} · Türkiye saati</time></div><span className="candidate-stage-badge" data-stage={application.stage}>{candidateStage(application.stage)}</span></header>
-   <div className="candidate-application-body"><div className="application-next-step"><h3>Sonraki adım</h3><p>{candidateStageHint(application.stage)}</p>{application.exam_id!=null&&<CandidateExamLink application={application}/>}</div></div>
+   <header><div><p className="eyebrow">BAŞVURU #{application.id}</p><h2 id={`application-title-${application.id}`}>{application.job_title}</h2><time dateTime={application.created_at}>Başvuru: {candidateDate(application.created_at)} · Türkiye saati</time></div><span className="candidate-stage-badge" data-stage={application.stage}>{candidateStage(application.stage)}</span></header>
+   <ApplicationProgress stage={application.stage}/><div className="candidate-application-body"><div className="application-next-step"><h3>Sonraki adım</h3><p>{candidateStageHint(application.stage)}</p>{application.exam_id!=null&&<CandidateExamLink application={application}/>}</div></div>
    {application.job_status!=="published"&&<p className="candidate-closed-note">İlan yeni başvuruya kapalı.</p>}
    <Link href={`/aday/basvurular/${application.id}`} className="candidate-detail-link">Başvuru ve analiz ayrıntıları <span aria-hidden>↗</span></Link>
   </article>)}</div>

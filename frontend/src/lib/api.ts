@@ -2,6 +2,8 @@ import type {AttendanceInput,InterviewWorkspace,WorksheetInput,InterviewWorkshee
 import type {ApplicationDraft,DraftInput,AccountInfo} from "./types";
 import type { NotificationSummary, NotificationPage, NotificationKind, ApplicationWithdrawal, SavedPosition, SavedPositionPage, SavedPositionView, CandidateProfile, ProfileData, ApplicationProfile, ConversationMessage, MessagePage, Interview, InterviewInput, InterviewChange, InterviewPage, InterviewAgenda, InterviewHistory, CVComparison, CVDocument, CVLibrary, CVPreview, PrivateCVAnalysis, CandidateApplicationPage, CandidateApplicationDetail, JobInput, JobUpdate, JobHistoryPage, StageChangeInput, TimelinePage, ReviewPage, RecruiterReview, ReviewInput, CandidateComparison, Application, ExamLink, ExamPaper, Job, Session, Stats } from "./types";
 
+import {displayNames} from "./person-name";
+
 export const API = "/api";
 
 const SESSION_KEY = "irmap_session";
@@ -53,7 +55,7 @@ async function performRequest<T>(path: string, init?: RequestInit, token?: strin
     }
     throw new ApiError(detail,response.status);
   }
-  return response.json() as Promise<T>;
+  return displayNames(await response.json()) as T;
 }
 
 // Reuse only a browser request that is still in flight. Results are never cached.

@@ -28,7 +28,7 @@ test("responsive home and protected candidate workflow", async ({page}) => {
   await page.getByRole("link",{name:"Pozisyonlar",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Size uygun pozisyonu seçin."})).toBeVisible();
   expect(await page.evaluate(()=>document.cookie.includes("cvdojo_session"))).toBe(false);
-  await page.getByText("Diğer",{exact:true}).click();await page.getByRole("button",{name:"Oturumu kapat"}).click();
+  await page.locator(".workspace-account-menu > summary").click();await page.getByRole("button",{name:"Oturumu kapat"}).click();
   await expect(page).toHaveURL(/giris/);
   await page.goto("/ik");
   await expect(page).toHaveURL(/giris/);

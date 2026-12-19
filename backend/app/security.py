@@ -9,6 +9,7 @@ from pwdlib import PasswordHash
 from sqlalchemy.orm import Session
 
 from .database import DATA_DIR, get_db
+from .names import person_name
 from .models import User, AuthSession
 from .runtime import PRODUCTION,DEPLOYED
 
@@ -58,7 +59,7 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> dict:
             raise ValueError("Account changed")
     except (jwt.PyJWTError, ValueError):
         raise HTTPException(401, "Oturumunuz sona erdi. Yeniden giriş yapın.")
-    return {"sub": user.email, "role": user.role, "name": user.name, "user_id": user.id}
+    return {"sub": user.email, "role": user.role, "name": person_name(user.name), "user_id": user.id}
 
 def issue_session(user, response, db):
     now = datetime.now(timezone.utc)
@@ -70,7 +71,7 @@ def issue_session(user, response, db):
     token = jwt.encode({"jti": session_id, "sub": user.email, "pwd": hashlib.sha256(user.password_hash.encode()).hexdigest(), "iat": now, "exp": now + timedelta(minutes=30), "aud": "cvdojo"}, SECRET, algorithm="HS256")
     response.set_cookie(COOKIE, token, httponly=True, secure=PRODUCTION, samesite="strict", max_age=1800, path="/")
     response.headers["Cache-Control"] = "no-store"
-    return {"token": "", "role": user.role, "name": user.name, "email": user.email}
+    return {"token": "", "role": user.role, "name": person_name(user.name), "email": user.email}
 
 
 def rate_principal(request: Request) -> str:

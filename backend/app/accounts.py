@@ -10,6 +10,7 @@ from .database import get_db
 from .models import User,AuthSession,AccountAction
 from .security import current_user,hash_password,verify_password,COOKIE,PRODUCTION
 
+from .names import person_name
 from .password_policy import validate_new_password
 
 router=APIRouter();logger=logging.getLogger(__name__)
@@ -69,10 +70,10 @@ def account(user=Depends(current_user),db:Session=Depends(get_db)):
 
 
 def account_dict(row):
-    parts=row.name.rsplit(" ",1)
-    return {"name":row.name,"email":row.email,"role":row.role,
-            "first_name":row.first_name if row.first_name is not None else parts[0],
-            "last_name":row.last_name if row.last_name is not None else parts[1] if len(parts)>1 else "",
+    parts=person_name(row.name).rsplit(" ",1)
+    return {"name":person_name(row.name),"email":row.email,"role":row.role,
+            "first_name":person_name(row.first_name) if row.first_name is not None else parts[0],
+            "last_name":person_name(row.last_name) if row.last_name is not None else parts[1] if len(parts)>1 else "",
             "birth_date":row.birth_date.isoformat() if row.birth_date else None,"phone":row.phone or "",
             "email_verified":row.email_verified_at is not None,"email_service_ready":mail_ready()}
 
@@ -90,7 +91,7 @@ class AccountDetailsBody(BaseModel):
         value=unicodedata.normalize("NFC"," ".join(value.split()))
         if not any(char.isalpha() for char in value) or any(not(unicodedata.category(char).startswith(("L","M")) or char in " '-’") for char in value):
             raise ValueError("Ad ve soyad yalnızca harf, boşluk, kesme işareti veya tire içerebilir.")
-        return value
+        return person_name(value)
 
     @field_validator("birth_date")
     @classmethod

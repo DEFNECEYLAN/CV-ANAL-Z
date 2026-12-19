@@ -13,7 +13,7 @@ def test_two_way_messages_and_explicit_per_message_read_receipts(clients):
     hr,a,b=clients;aid=submitted(hr,a);url=f"/applications/{aid}/messages"
     first=send(a,aid);assert first.status_code==200,first.text
     message=first.json()
-    assert message["sender_name"]=="alice" and message["sender_role"]=="candidate" and message["is_own"]
+    assert message["sender_name"]=="Alice" and message["sender_role"]=="candidate" and message["is_own"]
     assert message["read_by_recipient"] is False
     second=send(a,aid,"Proje bağlantımı da paylaşabilirim.").json()
     assert hr.get(url).json()["items"][0]["read_by_me"] is False

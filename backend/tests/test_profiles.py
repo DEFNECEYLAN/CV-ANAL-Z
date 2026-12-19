@@ -21,7 +21,7 @@ def test_profile_is_private_until_shared_and_does_not_change_application(clients
     gen=app.dependency_overrides[get_db]();db=next(gen);assert db.query(CandidateProfile).count()==0;gen.close()
     application=hr.get(f"/applications/{aid}").json()
     body=payload();saved=a.put("/candidate/profile",json=body);assert saved.status_code==200,saved.text
-    profile=saved.json();assert profile["candidate_name"]=="alice" and profile["version"]==1
+    profile=saved.json();assert profile["candidate_name"]=="Alice" and profile["version"]==1
     assert profile["projects"][0]["technologies"]==["Python","SQL"]
     assert profile["languages"]==body["languages"]
     hidden=hr.get(f"/applications/{aid}/profile").json();assert hidden=={"profile":None,"reason":"not_shared"}

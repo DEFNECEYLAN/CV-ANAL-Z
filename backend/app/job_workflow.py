@@ -1,3 +1,4 @@
+from .locations import job_location
 import json
 from datetime import datetime,date,timezone,timedelta
 from sqlalchemy import inspect, text,or_
@@ -9,7 +10,7 @@ FIELDS = ("title", "department", "level", "location", "description", "skills", "
 
 def job_state(job):
     return {"id": job.id, "version": job.version, "title": job.title, "department": job.department,
-            "level": job.level, "location": job.location, "description": job.description,
+            "level": job.level, "location": job_location(job.location,job.work_mode), "description": job.description,
             "skills": json.loads(job.skills_json or "[]"), "status": job.status,
             "preferred_skills":json.loads(job.preferred_skills_json or "[]"),"work_mode":job.work_mode,"employment_type":job.employment_type,
             "application_deadline":job.application_deadline.isoformat() if job.application_deadline else None}

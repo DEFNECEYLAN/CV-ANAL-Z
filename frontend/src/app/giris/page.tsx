@@ -7,6 +7,7 @@ import {FormEvent, useEffect, useRef, useState} from "react";
 import {api, writeSession} from "@/lib/api";
 import "./auth.css";
 import {PasswordRules} from "@/components/PasswordRules";
+import {personName} from "@/lib/person-name";
 import {passwordIssue} from "@/lib/password-policy";
 
 type Field = "name" | "email" | "password";
@@ -91,7 +92,7 @@ export default function LoginPage() {
         <fieldset disabled={pending} className="auth-fields">
           {register && <>
             <label htmlFor="name">Ad soyad</label>
-            <input ref={nameRef} id="name" name="name" autoComplete="name" value={name} onChange={e => setName(e.target.value)} minLength={3} maxLength={120} required aria-invalid={!!errors.name} aria-describedby={errors.name ? "name-error" : undefined}/>
+            <input ref={nameRef} id="name" name="name" autoComplete="name" value={name} onBlur={()=>setName(personName(name))} onChange={e => setName(e.target.value)} minLength={3} maxLength={120} required aria-invalid={!!errors.name} aria-describedby={errors.name ? "name-error" : undefined}/>
             {errors.name && <p id="name-error" className="auth-field-error">{errors.name}</p>}
           </>}
           <label htmlFor="email">E-posta adresi</label>

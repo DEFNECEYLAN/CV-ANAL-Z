@@ -7,6 +7,7 @@ import "@/components/final-usability.css";
 import "@/components/simplicity.css";
 import "@/components/mobile-usability.css";
 import "@/components/site-chrome.css";
+import "@/components/workspace-polish.css";
 import {SiteFooter} from "@/components/SiteFooter";
 import {PrivacyNotice} from "@/components/PrivacyNotice";
 

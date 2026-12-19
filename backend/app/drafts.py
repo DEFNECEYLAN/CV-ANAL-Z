@@ -3,9 +3,10 @@ import json
 from datetime import datetime
 from uuid import UUID
 from fastapi import APIRouter,Depends,HTTPException,Query
-from pydantic import BaseModel,ConfigDict,Field,StrictInt
+from pydantic import BaseModel,ConfigDict,Field,StrictInt,field_validator
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
+from .names import person_name
 from .database import get_db
 from .models import ApplicationDraft,Application,Job,CandidateCV
 from .security import current_user
@@ -29,6 +30,11 @@ class DraftBody(BaseModel):
     full_name: str=Field(min_length=3,max_length=160)
     cover_letter: str=Field(default="",max_length=6000)
 
+    @field_validator("full_name")
+    @classmethod
+    def normalize_name(cls,value):
+        return person_name(value)
+
 class SubmitDraft(BaseModel):
     model_config=ConfigDict(extra="forbid")
     request_id: UUID
@@ -47,7 +53,7 @@ def pack(db,row):
         try:require_open(job);available=True
         except HTTPException:pass
     return {"id":row.id,"job_id":row.job_id,"job_title":json.loads(row.job_snapshot_json).get("title","Pozisyon"),"job_version":row.job_version,"current_job_version":job.version if available else None,
-            "cv_id":row.cv_id,"cv_title":document.title if document else None,"full_name":row.full_name,"cover_letter":row.cover_letter,"version":row.version,"available":available,"updated_at":row.updated_at.isoformat()+"Z"}
+            "cv_id":row.cv_id,"cv_title":document.title if document else None,"full_name":person_name(row.full_name),"cover_letter":row.cover_letter,"version":row.version,"available":available,"updated_at":row.updated_at.isoformat()+"Z"}
 
 @router.get("/candidate/drafts")
 def list_drafts(user=Depends(candidate),db:Session=Depends(get_db)):

@@ -42,7 +42,7 @@ test("candidate login and logo open the summary; clicking its logo refreshes the
 
 test("account name opens a saved read-only profile and editing stays in Profilim",async({page})=>{
  await setup(page);await page.goto("/aday/ozet");
- await page.getByRole("link",{name:"Defne Ceylan — profilimi önizle",exact:true}).click();
+ await page.getByLabel("Defne Ceylan — kullanıcı menüsü",{exact:true}).click();await page.getByRole("link",{name:"Profilimi önizle",exact:true}).click();
  await expect(page).toHaveURL(/\/aday\/profil\/onizleme$/);
  await expect(page.getByRole("heading",{name:"Profil önizlemem",exact:true})).toBeVisible();
  await expect(page.getByRole("region",{name:"Kaydedilen aday profili"})).toContainText("İngilizce");

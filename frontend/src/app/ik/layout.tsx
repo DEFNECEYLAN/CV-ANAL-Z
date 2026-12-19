@@ -7,8 +7,9 @@ import "@/components/workflow.css";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { api, ApiError, writeSession } from "@/lib/api";
+import {WorkspaceAccountMenu} from "@/components/WorkspaceAccountMenu";
 import { NotificationBadge } from "@/components/NotificationBadge";
 import type { Session } from "@/lib/types";
 
@@ -26,8 +27,6 @@ export default function RecruiterLayout({ children }: { children: React.ReactNod
   const [error,setError]=useState("");
   const [retry,setRetry]=useState(0);
   const [leaving,setLeaving]=useState(false);
-  const accountMenu=useRef<HTMLDetailsElement>(null);
-  useEffect(()=>{accountMenu.current?.removeAttribute("open");},[pathname]);
   useEffect(() => {
     let active=true;
     api.me().then(current => {
@@ -62,18 +61,9 @@ export default function RecruiterLayout({ children }: { children: React.ReactNod
               </Link>
             );
           })}
-          <NotificationBadge href="/ik/bildirimler"/>
+
         </nav>
-        <div className="recruiter-account"><span className="recruiter-identity">{session.name}</span><details className="recruiter-supplement" ref={accountMenu}><summary>Hesap ve ayarlar</summary><div><Link href="/ik/ayarlar">Hesap ayarları</Link>
-        <button
-          type="button"
-          onClick={()=>void logout()}
-          disabled={leaving}
-          className="recruiter-logout"
-        >
-          {leaving?"Kapatılıyor…":"Çıkış"}
-        </button>
-        </div></details></div>
+        <div className="recruiter-account"><NotificationBadge href="/ik/bildirimler"/><WorkspaceAccountMenu session={session} leaving={leaving} onLogout={()=>void logout()}/></div>
       </header>
       {error&&<p role="alert" className="review-error">{error}</p>}
       <main id="workspace-main" tabIndex={-1} className="recruiter-shell-content"><WorkspaceSession session={session}>{children}</WorkspaceSession></main>

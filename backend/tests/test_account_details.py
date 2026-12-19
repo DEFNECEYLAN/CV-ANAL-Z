@@ -9,7 +9,7 @@ from test_security import clients
 def test_candidate_details_prefill_persist_and_keep_session_and_other_accounts(clients):
     hr,a,b=clients
     before=a.get('/account').json()
-    assert before['first_name']=='alice' and before['last_name']==''
+    assert before['first_name']=='Alice' and before['last_name']==''
     assert before['birth_date'] is None and before['phone']==''
     data={'first_name':'Defne','last_name':'Ceylan','birth_date':'2000-05-12','phone':'+90 (532) 123-45-67'}
     response=a.patch('/account',json=data)
@@ -19,7 +19,7 @@ def test_candidate_details_prefill_persist_and_keep_session_and_other_accounts(c
     assert a.get('/auth/me').json()['name']=='Defne Ceylan'
     assert not {'birth_date','phone'}.intersection(a.get('/auth/me').json())
     assert a.get('/candidate/profile').json()['candidate_name']=='Defne Ceylan'
-    assert b.get('/account').json()['first_name']=='bob'
+    assert b.get('/account').json()['first_name']=='Bob'
     assert b.get('/account').json()['birth_date'] is None
     assert hr.patch('/account',json=data).status_code==403
     assert a.patch('/account',json={**data,'user_id':2}).status_code==422
@@ -36,7 +36,7 @@ def test_invalid_details_do_not_overwrite_the_account(clients):
     base={'first_name':'Defne','last_name':'Ceylan','birth_date':None,'phone':''}
     for invalid in [{'birth_date':str(date.today()+timedelta(days=2))},{'birth_date':'1800-01-01'},{'birth_date':'2020-02-30'}, {'phone':'123'},{'phone':'abc1234567'},{'first_name':'<script>'},{'last_name':'  '},{'first_name':'a'*60,'last_name':'b'*60}]:
         assert a.patch('/account',json={**base,**invalid}).status_code==422
-    assert a.get('/auth/me').json()['name']=='alice'
+    assert a.get('/auth/me').json()['name']=='Alice'
     response=a.patch('/account',json={**base,'first_name':'  İpek   Deniz ','last_name':'D’Angelo'})
     assert response.status_code==200
     assert response.json()['name']=='İpek Deniz D’Angelo'

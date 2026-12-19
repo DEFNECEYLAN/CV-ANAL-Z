@@ -27,7 +27,7 @@ def test_withdrawal_cancels_pending_activity_preserves_cv_and_is_terminal(client
     assert a.get("/candidate/interviews").json()["items"]==[]
     assert hr.get(f"/applications/{aid}/interviews").json()["items"][0]["status"]=="cancelled"
     history=a.get(f"/applications/{aid}/interviews/{interview['id']}/history").json()["items"]
-    assert len(history)==2 and history[0]["author_name"]=="alice" and request["reason"] in history[0]["reason"]
+    assert len(history)==2 and history[0]["author_name"]=="Alice" and request["reason"] in history[0]["reason"]
     assert a.get(f"/exams/{exam['id']}").json()["status"]=="cancelled"
     for user in (a,hr):
         for action in ("start","tab","submit"):
@@ -37,7 +37,7 @@ def test_withdrawal_cancels_pending_activity_preserves_cv_and_is_terminal(client
     assert hr.patch(f"/applications/{aid}/stage",json={"stage":"on_eleme","expected_stage":"sinav","reason":"Yeniden ilerletmek için yeterince uzun gerekçe.","request_id":str(uuid4())}).status_code==409
     timeline=hr.get(f"/applications/{aid}/timeline").json()["items"]
     events=[event for event in timeline if event["to_stage"]=="geri_cekildi"]
-    assert len(events)==1 and events[0]["reason"]==request["reason"] and events[0]["author_name"]=="alice"
+    assert len(events)==1 and events[0]["reason"]==request["reason"] and events[0]["author_name"]=="Alice"
     assert hr.get("/stats").json()["by_stage"]["geri_cekildi"]==1
     assert a.post(f"/candidate/applications/{aid}/withdraw",json=body("sinav")).status_code==409
 

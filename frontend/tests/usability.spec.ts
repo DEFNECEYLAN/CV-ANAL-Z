@@ -16,9 +16,9 @@ test("temporary session and logout failures keep the recruiter in the workspace"
   await page.route("**/api/auth/me",route=>route.fulfill(unavailable?{status:503,json:{detail:"Bağlantı geçici olarak kesildi."}}:{json:session}));
   await page.goto("/ik");await expect(page.getByRole("alert").filter({hasText:"Bağlantı geçici"})).toBeVisible();await expect(page).toHaveURL(/\/ik$/);
   unavailable=false;await page.getByRole("button",{name:"Yeniden dene",exact:true}).click();await expect(page.getByRole("heading",{name:"Aday panosu",exact:true})).toBeVisible();
-  await page.getByText("Hesap ve ayarlar",{exact:true}).click();await page.getByRole("button",{name:"Çıkış",exact:true}).click();
+  await page.locator(".workspace-account-menu > summary").click();await page.getByRole("button",{name:"Oturumu kapat",exact:true}).click();
   await expect(page.getByRole("alert").filter({hasText:"Kayıt şu anda alınamadı."})).toBeVisible();await expect(page.getByRole("heading",{name:"Aday panosu",exact:true})).toBeVisible();
-  await expect(page.getByRole("button",{name:"Çıkış",exact:true})).toBeEnabled();
+  await expect(page.getByRole("button",{name:"Oturumu kapat",exact:true})).toBeEnabled();
 });
 
 test("list filters survive reload and the return from an unavailable candidate",async({page})=>{

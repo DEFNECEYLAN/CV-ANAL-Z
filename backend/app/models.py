@@ -1,13 +1,18 @@
 from datetime import datetime,date
 
 from sqlalchemy import Index, LargeBinary, UniqueConstraint, Date, DateTime, Float, ForeignKey, Integer, String, Text
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from .database import Base
+from .names import person_name
 
 
 class User(Base):
     __tablename__ = "users"
+
+    @validates("name", "first_name", "last_name")
+    def normalize_person_name(self, key, value):
+        return person_name(value) if value is not None else None
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(120))
@@ -46,6 +51,10 @@ class Job(Base):
 class Application(Base):
     __tablename__ = "applications"
 
+    @validates("full_name")
+    def normalize_person_name(self, key, value):
+        return person_name(value) if value is not None else None
+
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id"))
     full_name: Mapped[str] = mapped_column(String(160))
@@ -73,6 +82,10 @@ class Application(Base):
 
 class Assessment(Base):
     __tablename__ = "assessments"
+
+    @validates("candidate_name")
+    def normalize_person_name(self, key, value):
+        return person_name(value) if value is not None else None
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     application_id: Mapped[int | None] = mapped_column(ForeignKey("applications.id"), nullable=True)
@@ -142,6 +155,10 @@ class ApplicationDraft(Base):
     submission_request_id: Mapped[str | None] = mapped_column(String(36),nullable=True,unique=True)
     submitted_application_id: Mapped[int | None] = mapped_column(ForeignKey("applications.id"),nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime,default=datetime.utcnow)
+
+    @validates("full_name")
+    def normalize_person_name(self, key, value):
+        return person_name(value) if value is not None else None
 
 
 class AccountAction(Base):
