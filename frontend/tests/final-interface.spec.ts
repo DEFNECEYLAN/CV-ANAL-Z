@@ -62,17 +62,6 @@ test("profile sections are keyboard reachable and the top save control saves the
  await expect(page.getByRole("heading",{name:"Yabancı Diller",exact:true})).toBeInViewport();
 });
 
-test("interview loading failures recover and empty views describe the selected period",async({page})=>{
- await setup(page);let failed=true;
- await page.route("**/api/candidate/interviews?*",route=>route.fulfill(failed?{status:503,json:{detail:"Görüşme listesi alınamadı."}}:{json:{items:[],next_offset:null}}));
- await page.goto("/aday/mulakatlar");
- await expect(page.getByRole("alert").filter({hasText:"Görüşme listesi alınamadı"})).toBeVisible();
- failed=false;await page.getByRole("button",{name:"Yeniden dene",exact:true}).click();
- await expect(page.getByRole("heading",{name:"Yaklaşan görüşmeniz bulunmuyor.",exact:true})).toBeVisible();
- await page.getByRole("combobox",{name:"Görüşmeleri göster",exact:true}).selectOption("past");
- await expect(page.getByText("Tamamlanan veya tarihi geçmiş görüşmeler bu görünümde listelenir.",{exact:true})).toBeVisible();
-});
-
 test("notification pagination retries its cursor while preserving already loaded items",async({page})=>{
  await setup(page);let older=0;
  const item={id:20,kind:"message",title:"Yeni mesaj",body:"Başvurunuz hakkında yeni bir mesaj var.",href:"/aday/basvurular/20#mesajlar",created_at:"2026-12-01T10:00:00Z",read_at:null};
@@ -91,7 +80,7 @@ test("notification pagination retries its cursor while preserving already loaded
 for(const role of ["candidate","recruiter"]){
  test(`${role} screens fit narrow viewports and respect reduced motion`,async({page})=>{
   test.setTimeout(90000);await setup(page,role);await page.emulateMedia({reducedMotion:"reduce"});
-  const paths=role==="candidate"?["/aday/profil","/aday/cvler","/aday/mulakatlar","/aday/bildirimler"]:["/ik","/ik/ilanlar","/ik/bildirimler"];
+  const paths=role==="candidate"?["/aday/profil","/aday/cvler","/aday/bildirimler"]:["/ik","/ik/ilanlar","/ik/bildirimler"];
   const errors:string[]=[];page.on("pageerror",error=>errors.push(error.message));
   for(const path of paths){
    await page.goto(path);await expect(page.getByRole("heading",{level:1})).toBeVisible();

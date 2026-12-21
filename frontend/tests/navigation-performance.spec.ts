@@ -1,9 +1,10 @@
 import {test,expect} from "@playwright/test";
 
 test("workspace reuses verified identity and only combines simultaneous reads",async({page})=>{
-  let identity=0,jobs=0;
+  let identity=0,jobs=0,drafts=0;
   await page.route("**/api/**",async route=>{
     const path=new URL(route.request().url()).pathname.replace("/api","");
+    if(path.startsWith("/candidate/drafts")){drafts++;return route.fulfill({status:404,json:{detail:"Retired candidate path"}});}
     if(path==="/auth/me"){identity++;return route.fulfill({json:{name:"Navigation Candidate",email:"nav@example.com",role:"candidate",token:""}});}
     if(path==="/jobs"){
       jobs++;await new Promise(resolve=>setTimeout(resolve,150));
@@ -18,9 +19,9 @@ test("workspace reuses verified identity and only combines simultaneous reads",a
     };
     return route.fulfill({json:data[path]??{}});
   });
-  await page.goto("/aday?taslak=9");
+  await page.goto("/aday?job=10&taslak=9");
   await expect(page.locator(".positions-application-form").getByRole("heading",{name:"Backend",exact:true})).toBeVisible();
-  expect(identity).toBe(1);expect(jobs).toBe(1);
+  expect(identity).toBe(1);expect(jobs).toBe(1);expect(drafts).toBe(0);
   await page.getByRole("link",{name:"Profilim",exact:true}).click();
   await page.getByRole("link",{name:"CV Analizi",exact:true}).click();
   await expect(page.getByRole("button",{name:/Başvurmadan analiz et/})).toBeVisible();

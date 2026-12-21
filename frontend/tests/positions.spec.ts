@@ -63,21 +63,7 @@ test("three-step analysis keeps the CV private until an explicit application is 
   await expect(page.getByRole("heading",{name:"Başvurunuz kaydedildi.",exact:true})).toBeVisible();
   expect(submissions).toBe(1);
   await expect(page.getByRole("button",{name:"Başvuruyu gönder",exact:true})).toHaveCount(0);
-  await page.route("**/api/jobs/101/exam",route=>route.fulfill({status:503,json:{detail:"Değerlendirme şu anda başlatılamıyor."}}));
-  await page.locator("summary").filter({hasText:/^Hazırlık seçenekleri$/}).click();
-  await page.getByRole("button",{name:"Mesleki değerlendirmeye geç",exact:true}).click();
-  await expect(page.getByRole("alert").filter({hasText:"Değerlendirme şu anda başlatılamıyor."})).toBeVisible();
-  await expect(page.getByRole("heading",{name:"Başvurunuz kaydedildi.",exact:true})).toBeVisible();
-});
-
-test("exam records remain distinct, prioritize active work and expose all statuses",async({page})=>{
-  await fixture(page);await page.goto("/aday");await page.locator("summary").filter({hasText:/^Mesleki değerlendirmelerim$/}).click();const exams=page.getByRole("region",{name:"Mesleki değerlendirmelerim",exact:true});
-  await expect(exams.locator("li")).toHaveCount(3);await expect(exams.locator("li").first()).toContainText("#14");
-  await expect(exams.getByRole("link",{name:/Devam et/})).toHaveAttribute("href","/sinav/14");
-  await expect(exams.getByRole("link",{name:/Sınava git/})).toHaveAttribute("href","/sinav/13");
-  await expect(exams.getByText("Puan: 86 / 100",{exact:true})).toBeVisible();
-  await exams.getByRole("button",{name:"Tüm değerlendirmeleri göster (4)",exact:true}).click();await expect(exams.locator("li")).toHaveCount(4);
-  await expect(exams.getByRole("link",{name:/Kaydı gör/})).toHaveAttribute("href","/sinav/11");await expect(exams.getByText("İptal edildi",{exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Mesleki değerlendirmeye geç",exact:true})).toHaveCount(0);
 });
 
 test("job selection preserves application version and upload, refresh errors retain current job",async({page})=>{

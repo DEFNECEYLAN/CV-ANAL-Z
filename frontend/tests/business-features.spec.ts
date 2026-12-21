@@ -1,4 +1,3 @@
-import {analyzeAndApply,privateAnalysis} from "./support/flow";
 import {test,expect,type Page} from "@playwright/test";
 import {readFile} from "node:fs/promises";
 
@@ -6,20 +5,6 @@ async function auth(page:Page,role="candidate"){
   await page.route("**/api/auth/me",route=>route.fulfill({json:{role,name:"İş Akışı Adayı",email:"business-check@example.com",token:""}}));
   await page.route("**/api/notifications/unread-count",route=>route.fulfill({json:{unread_count:0,latest_id:0}}));
 }
-
-test("saved draft restores CV and cover letter and retries submission without another application",async({page})=>{
-  await auth(page);const job={id:10,title:"Backend Geliştirici",department:"Mühendislik",level:"Mid",location:"İstanbul",description:"Python ve SQL ile kurumsal servisler geliştirin.",skills:["Python","SQL"],preferred_skills:["Docker"],work_mode:"hybrid",employment_type:"full_time",application_deadline:"2099-12-31",status:"published",version:2,created_at:"2026-12-01T10:00:00Z"};
-  await page.route("**/api/jobs",route=>route.fulfill({json:[job]}));await page.route("**/api/candidate/cvs",route=>route.fulfill({json:{items:[{id:7,title:"Başvuru CV",filename:"cv.txt",byte_size:100,created_at:"2026-12-01"}],used_bytes:100,max_bytes:100000,max_files:20}}));await page.route("**/api/candidate/saved-jobs/ids",route=>route.fulfill({json:{job_ids:[],total_count:0,max_items:100}}));await page.route("**/api/exams?**",route=>route.fulfill({json:[]}));
-  await page.route("**/api/candidate/cvs/7/analyze",route=>route.fulfill({json:privateAnalysis()}));
-  let draft:Record<string,unknown>|null=null;let writes=0,submissions=0,lost=true;
-  await page.route("**/api/candidate/jobs/10/draft",route=>{const body=route.request().postDataJSON();expect(body.cv_id).toBe(7);expect(body.cover_letter).toContain("API projem");draft={...body,id:20,job_id:10,job_title:job.title,cv_title:"Başvuru CV",version:Number(draft?.version??0)+1,available:true,current_job_version:2,updated_at:"2026-12-01T10:00:00Z"};return route.fulfill({json:draft});});
-  await page.route("**/api/candidate/drafts",route=>route.fulfill({json:{items:draft?[draft]:[]}}));await page.route("**/api/candidate/drafts/20",route=>route.fulfill({json:draft}));
-  await page.route("**/api/candidate/drafts/20/submit",async route=>{submissions++;if(writes===0)writes++;if(lost){lost=false;return route.abort();}return route.fulfill({json:{id:77,job_id:10,job_title:job.title,score:85,skill_score:80,semantic_score:90,summary:"Analiz tamamlandı.",matched_skills:["Python"],missing_skills:[],extra_skills:[],stage:"basvuru"}});});
-  await page.goto("/aday");await page.getByRole("article",{name:job.title,exact:true}).getByRole("button",{name:/Backend Geliştirici/}).click();
-  const form=page.locator(".positions-application-form");await expect(form.getByText("Hibrit",{exact:true})).toBeVisible();await page.getByText("İlan koşullarını incele",{exact:true}).click();await expect(form.getByText("Docker",{exact:true})).toBeVisible();await form.getByLabel("Özgeçmiş kaynağı",{exact:true}).selectOption("library");await form.getByLabel("Kayıtlı CV",{exact:true}).selectOption("7");await page.getByText("Ön yazı ve taslak seçenekleri",{exact:true}).click();await form.getByLabel("Ön yazı (isteğe bağlı)",{exact:true}).fill("API projem ve servis deneyimimle katkıda bulunabilirim.");await form.getByRole("button",{name:"Başvuruyu taslak olarak kaydet",exact:true}).click();await expect(page.getByText("Taslak kaydedildi. Henüz başvuru gönderilmedi.",{exact:true})).toBeVisible();expect(writes).toBe(0);
-  await form.getByRole("link",{name:"Taslaklarımı aç ↗",exact:true}).click();await page.getByRole("link",{name:"Taslağa devam et ↗",exact:true}).click();await expect(form.getByLabel("Ön yazı (isteğe bağlı)",{exact:true})).toHaveValue("API projem ve servis deneyimimle katkıda bulunabilirim.");await expect(form.getByLabel("Kayıtlı CV",{exact:true})).toHaveValue("7");
-  await analyzeAndApply(page);await expect(page.locator(".flow-result").getByRole("alert")).toContainText("İşlem şu anda tamamlanamıyor");await analyzeAndApply(page);await expect(page.getByRole("link",{name:/Kaydedilen başvuruyu takip et/})).toHaveAttribute("href","/aday/basvurular/77");expect(writes).toBe(1);expect(submissions).toBe(2);
-});
 
 test("account settings enforce matching passwords and show unavailable email service honestly",async({page})=>{
   await auth(page);let changed=0;await page.route("**/api/account",route=>route.fulfill({json:{name:"Aday",email:"business-check@example.com",email_verified:false,email_service_ready:false}}));await page.route("**/api/account/password",route=>{changed++;const body=route.request().postDataJSON();expect(body.current_password).toBe("Old-Secure-Password!7");expect(body.new_password).toBe("New-Secure-Password!7");return route.fulfill({json:{ok:true}});});await page.route("**/api/auth/email-service",route=>route.fulfill({json:{available:false}}));

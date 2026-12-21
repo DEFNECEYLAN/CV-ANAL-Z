@@ -22,7 +22,7 @@ async function setup(page:Page,role="candidate"){
 
 test("empty summary has one main starting action and keeps preparation behind a disclosure",async({page})=>{
  await setup(page);await page.setViewportSize({width:390,height:844});await page.goto("/aday/ozet");
- await expect(page.getByText("Şu anda bekleyen görüşme veya değerlendirmeniz yok.",{exact:true})).toBeVisible();
+ await expect(page.getByText("Şu anda yaklaşan görüşmeniz yok. Başvuru durumlarınızı aşağıdan takip edebilirsiniz.",{exact:true})).toBeVisible();
  await expect(page.locator(".summary-focus")).toHaveCount(0);
  await expect(page.locator(".summary-secondary")).not.toHaveAttribute("open","");
  const action=page.getByRole("link",{name:"Pozisyonları incele",exact:false});

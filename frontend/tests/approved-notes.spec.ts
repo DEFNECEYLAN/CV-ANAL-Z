@@ -52,16 +52,6 @@ test("account name opens a saved read-only profile and editing stays in Profilim
  await expect(page.getByRole("form",{name:"Aday profili düzenleme",exact:true})).toBeVisible();
 });
 
-test("interview and draft pages always offer a direct return to applications",async({page})=>{
- await setup(page);
- const start=new Date(Date.now()+86400000).toISOString();
- await page.route("**/api/candidate/interviews?*",route=>route.fulfill({json:{items:[{id:7,application_id:20,job_title:job.title,candidate_name:session.name,organizer_name:"İK Ekibi",title:"Teknik görüşme",starts_at:start,ends_at:new Date(Date.parse(start)+3600000).toISOString(),kind:"online",location:"",meeting_url:"https://meet.example.com/review",instructions:"Projenizi hazırlayın.",status:"scheduled",version:1,updated_at:start,attendance:null,attendance_open:false}],next_offset:null}}));
- await page.goto("/aday/mulakatlar");
- await expect(page.getByRole("heading",{name:"Teknik görüşme",exact:true})).toBeVisible();
- await page.getByRole("link",{name:"← Başvurularıma dön",exact:true}).click();await expect(page).toHaveURL(/\/aday\/basvurular$/);
- await page.goto("/aday/taslaklar");await page.getByRole("link",{name:"← Başvurularıma dön",exact:true}).click();await expect(page).toHaveURL(/\/aday\/basvurular$/);
-});
-
 test("registration shows live rules and blocks a password that lacks required character types",async({page})=>{
  const calls=await setup(page);await page.goto("/giris");
  await page.getByRole("button",{name:"Aday hesabı oluşturun",exact:true}).click();

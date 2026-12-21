@@ -102,8 +102,8 @@ export default function ExamPage() {
 
   return (
     <div className="mx-auto min-h-screen max-w-3xl px-6 py-8">
-      <Link href="/aday" className="text-sm text-muted">
-        Aday ekranı
+      <Link href={paper.application_id?`/aday/basvurular/${paper.application_id}#degerlendirme`:"/aday/basvurular"} className="text-sm text-muted">
+        {paper.application_id?"← Başvuruma dön":"← Başvurularıma dön"}
       </Link>
       <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
         <div>

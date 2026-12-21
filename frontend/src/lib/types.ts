@@ -118,7 +118,7 @@ export type ExamQuestion = {
 
 export type ExamPaper = {
   id: number;
-  application_id: number;
+  application_id: number|null;
   candidate: string;
   job_title: string;
   level: string;
@@ -130,13 +130,6 @@ export type ExamPaper = {
   overtime: boolean;
   score: number | null;
   questions: ExamQuestion[];
-};
-
-export type ExamLink = {
-  id: number;
-  status: string;
-  job_title: string;
-  score: number | null;
 };
 
 export type Stats = {
@@ -161,13 +154,6 @@ export function stageLabel(id: string) {
   return STAGES.find((stage) => stage.id === id)?.label ?? id;
 }
 
-export type CVComparison = {
-  job_basis: JobBasis;
-  results: [PrivateCVAnalysis, PrivateCVAnalysis];
-  differences: {score_delta:number;skill_contribution_delta:number;text_contribution_delta:number};
-  skills: {skill:string;left:AnalysisExplanation["skills"][number];right:AnalysisExplanation["skills"][number];change:"new_match"|"removed_match"|"became_direct"|"became_inferred"|"evidence_changed"|"unchanged"}[];
-};
-
 export type InterviewState = {title:string;starts_at:string;ends_at:string;kind:"online"|"onsite"|"phone";purpose?:"technical"|"hr"|"project";location:string;meeting_url:string;instructions:string;status:"scheduled"|"cancelled";version:number};
 export type Interview = InterviewState & {id:number;application_id:number;job_title:string;candidate_name:string;organizer_name:string;updated_at:string;attendance_open?:boolean;attendance?:InterviewAttendance|null};
 export type InterviewInput = {request_id:string;title:string;starts_at:string;duration_minutes:number;kind:InterviewState["kind"];purpose?:InterviewState["purpose"];location:string;meeting_url:string;instructions:string};
@@ -187,9 +173,6 @@ export type ProfileData={headline:string;location:string;summary:string;github_u
 export type CandidateProfile=ProfileData&{candidate_name:string;version:number;updated_at:string|null};
 export type ApplicationProfile={profile:CandidateProfile|null;reason:"unlinked"|"not_shared"|null};
 
-export type SavedPosition={id:number;job_id:number;saved_at:string;saved_version:number;job:Pick<Job,"id"|"title"|"department"|"level"|"location"|"description"|"skills"|"version">;availability:"published"|"closed"|"unavailable";updated_since_saved:boolean;application:{id:number;stage:string;created_at:string}|null};
-export type SavedPositionPage={items:SavedPosition[];next_cursor:number|null;total_count:number;max_items:number};
-export type SavedPositionView="all"|"not_applied"|"applied"|"unavailable";
 
 export type ApplicationWithdrawal={application_id:number;from_stage:string;stage:"geri_cekildi";reason:string;created_at:string;cancelled_interviews:number;cancelled_exams:number};
 
@@ -198,8 +181,6 @@ export type InboxNotification={id:number;kind:NotificationKind;title:string;body
 export type NotificationSummary={unread_count:number;latest_id:number;unread_by_kind?:Partial<Record<NotificationKind,number>>};
 export type NotificationPage=NotificationSummary&{matching_unread_count?:number;items:InboxNotification[];next_cursor:number|null};
 
-export type ApplicationDraft={id:number;job_id:number;job_title:string;job_version:number;current_job_version:number|null;cv_id:number|null;cv_title:string|null;full_name:string;cover_letter:string;version:number;available:boolean;updated_at:string};
-export type DraftInput={request_id:string;expected_version:number;job_version:number;cv_id:number|null;full_name:string;cover_letter:string};
 export type AccountInfo={role?:"candidate"|"recruiter";first_name?:string;last_name?:string;birth_date?:string|null;phone?:string;name:string;email:string;email_verified:boolean;email_service_ready:boolean};
 
 export type InterviewAttendance={id:number;answer:"confirmed"|"reschedule_requested";reason:string;preferred_slot:string;schedule_version:number;created_at:string};

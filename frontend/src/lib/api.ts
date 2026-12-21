@@ -1,6 +1,6 @@
 import type {AttendanceInput,InterviewWorkspace,WorksheetInput,InterviewWorksheet,WorksheetHistory} from "./types";
-import type {ApplicationDraft,DraftInput,AccountInfo} from "./types";
-import type { NotificationSummary, NotificationPage, NotificationKind, ApplicationWithdrawal, SavedPosition, SavedPositionPage, SavedPositionView, CandidateProfile, ProfileData, ApplicationProfile, ConversationMessage, MessagePage, Interview, InterviewInput, InterviewChange, InterviewPage, InterviewAgenda, InterviewHistory, CVComparison, CVDocument, CVLibrary, CVPreview, PrivateCVAnalysis, CandidateApplicationPage, CandidateApplicationDetail, JobInput, JobUpdate, JobHistoryPage, StageChangeInput, TimelinePage, ReviewPage, RecruiterReview, ReviewInput, CandidateComparison, Application, ExamLink, ExamPaper, Job, Session, Stats } from "./types";
+import type {AccountInfo} from "./types";
+import type { NotificationSummary, NotificationPage, NotificationKind, ApplicationWithdrawal, CandidateProfile, ProfileData, ApplicationProfile, ConversationMessage, MessagePage, Interview, InterviewInput, InterviewChange, InterviewPage, InterviewAgenda, InterviewHistory, CVDocument, CVLibrary, CVPreview, PrivateCVAnalysis, CandidateApplicationPage, CandidateApplicationDetail, JobInput, JobUpdate, JobHistoryPage, StageChangeInput, TimelinePage, ReviewPage, RecruiterReview, ReviewInput, CandidateComparison, Application, ExamPaper, Job, Session, Stats } from "./types";
 
 import {displayNames} from "./person-name";
 
@@ -78,21 +78,12 @@ export const api = {
   requestVerification:()=>request<{message:string}>("/account/email/verify-request",{method:"POST",body:"{}"}),
   verifyEmail:(token:string)=>request<{ok:boolean}>("/auth/email/verify",{method:"POST",body:JSON.stringify({token})}),
   resetPassword:(token:string,new_password:string)=>request<{ok:boolean}>("/auth/password/reset",{method:"POST",body:JSON.stringify({token,new_password})}),
-  drafts:()=>request<{items:ApplicationDraft[]}>("/candidate/drafts"),
-  draft:(id:number)=>request<ApplicationDraft>(`/candidate/drafts/${id}`),
-  saveDraft:(jobId:number,body:DraftInput)=>request<ApplicationDraft>(`/candidate/jobs/${jobId}/draft`,{method:"PUT",body:JSON.stringify(body)}),
-  deleteDraft:(id:number,version:number)=>request<{ok:boolean}>(`/candidate/drafts/${id}?expected_version=${version}`,{method:"DELETE"}),
-  submitDraft:(id:number,body:{expected_version:number;job_version:number;request_id:string})=>request<Application>(`/candidate/drafts/${id}/submit`,{method:"POST",body:JSON.stringify(body)}),
   notifications: (view:"all"|"unread"="all",kind:NotificationKind|"all"="all",before?:number) => request<NotificationPage>(`/notifications?view=${view}&kind=${kind}${before?`&before_id=${before}`:""}`),
   notificationSummary: () => request<NotificationSummary>("/notifications/unread-count"),
   readNotification: (id:number) => request<NotificationSummary&{id:number;read_at:string}>(`/notifications/${id}/read`,{method:"PUT"}),
   readAllNotifications: (through_id:number) => request<NotificationSummary&{through_id:number;read_at:string}>("/notifications/read",{method:"POST",body:JSON.stringify({through_id})}),
   withdrawal: (id:number) => request<{withdrawal:ApplicationWithdrawal|null}>(`/applications/${id}/withdrawal`),
   withdrawApplication: (id:number,body:{request_id:string;expected_stage:string;reason:string}) => request<ApplicationWithdrawal>(`/candidate/applications/${id}/withdraw`,{method:"POST",body:JSON.stringify(body)}),
-  savedJobIds: () => request<{job_ids:number[];total_count:number;max_items:number}>("/candidate/saved-jobs/ids"),
-  savedJobs: (view:SavedPositionView="all",before?:number) => request<SavedPositionPage>(`/candidate/saved-jobs?view=${view}${before?`&before_id=${before}`:""}`),
-  saveJob: (id:number) => request<SavedPosition>(`/candidate/saved-jobs/${id}`,{method:"PUT"}),
-  unsaveJob: (id:number) => request<{ok:boolean}>(`/candidate/saved-jobs/${id}`,{method:"DELETE"}),
   myProfile: () => request<CandidateProfile>("/candidate/profile"),
   saveProfile: (body:ProfileData&{expected_version:number;request_id:string}) => request<CandidateProfile>("/candidate/profile",{method:"PUT",body:JSON.stringify(body)}),
   applicationProfile: (id:number) => request<ApplicationProfile>(`/applications/${id}/profile`),
@@ -126,7 +117,6 @@ export const api = {
   renameCV: (id:number,title:string) => request<CVDocument>(`/candidate/cvs/${id}`,{method:"PATCH",body:JSON.stringify({title})}),
   deleteCV: (id:number) => request<{ok:boolean}>(`/candidate/cvs/${id}`,{method:"DELETE"}),
   analyzeCV: (id:number,job_id:number,job_version:number) => request<PrivateCVAnalysis>(`/candidate/cvs/${id}/analyze`,{method:"POST",body:JSON.stringify({job_id,job_version})}),
-  compareCVs: (cv_ids:[number,number],job_id:number,job_version:number) => request<CVComparison>("/candidate/cvs/compare",{method:"POST",body:JSON.stringify({cv_ids,job_id,job_version})}),
   myApplications: (stage?: string,before?: number) => {const params=new URLSearchParams();if(stage)params.set("stage",stage);if(before)params.set("before_id",String(before));return request<CandidateApplicationPage>(`/candidate/applications?${params}`);},
   myApplication: (id:number) => request<CandidateApplicationDetail>(`/candidate/applications/${id}`),
   applications: (token: string) => request<Application[]>("/applications", undefined, token),
@@ -141,9 +131,6 @@ export const api = {
   apply: (form: FormData) => request<Application>("/applications", { method: "POST", body: form }),
   createExam: (token: string, applicationId: number) =>
     request<ExamPaper>(`/applications/${applicationId}/exam`, { method: "POST" }, token),
-  startSelfExam: (jobId: number, full_name: string, email: string) =>
-    request<ExamPaper>(`/jobs/${jobId}/exam`, { method: "POST", body: JSON.stringify({ full_name, email }) }),
-  examsFor: (email: string) => request<ExamLink[]>(`/exams?email=${encodeURIComponent(email)}`),
   exam: (id: number) => request<ExamPaper>(`/exams/${id}`),
   startExam: (id: number) => request<ExamPaper>(`/exams/${id}/start`, { method: "POST" }),
   tabExam: (id: number) => request<{ tab_switches: number }>(`/exams/${id}/tab`, { method: "POST" }),
