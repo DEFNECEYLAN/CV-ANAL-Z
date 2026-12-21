@@ -1,0 +1,45 @@
+.recruiter-progress-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;min-width:0;}
+.recruiter-progress-card{display:flex;flex-direction:column;min-width:0;padding:24px;background:var(--card);border:1px solid var(--line);border-radius:4px;}
+.recruiter-progress-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;}
+.recruiter-progress-heading>div:first-child{flex:1;min-width:0;}
+.recruiter-progress-heading h2{font-size:21px;font-weight:500;line-height:1.45;overflow-wrap:break-word;}
+.recruiter-progress-heading p{font-size:13px;line-height:1.8;color:var(--muted);margin-top:7px;overflow-wrap:anywhere;}
+.recruiter-progress-heading .recruiter-progress-email{font-size:11px;margin-top:3px;}
+.recruiter-progress-score{flex-shrink:0;text-align:right;font-variant-numeric:tabular-nums;}
+.recruiter-progress-score>span{display:block;color:var(--muted);font-size:10px;line-height:1.6;margin-bottom:4px;}
+.recruiter-progress-score strong{font-size:25px;font-weight:500;white-space:nowrap;line-height:1.3;}
+.recruiter-progress-score small{font-size:11px;font-weight:400;color:var(--muted);}
+.recruiter-progress-card>.application-repeat{align-self:flex-start;flex-shrink:0;max-width:100%;margin-top:14px;padding:3px 7px;font-size:10px;line-height:1.6;text-align:left;overflow-wrap:anywhere;}
+.recruiter-progress-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px 18px;font-size:11px;line-height:1.8;color:var(--muted);margin-top:18px;}
+.recruiter-progress-card .application-progress{display:flex;list-style:none;padding:0;margin:22px 0;gap:8px;}
+.recruiter-progress-card .application-progress>li{flex:1;min-width:0;font-size:11px;line-height:1.7;color:var(--muted);}
+.recruiter-progress-card .application-progress>li>span:first-child{display:block;height:3px;margin-bottom:8px;background:var(--line);}
+.recruiter-progress-card .application-progress>li[data-reached=true]>span:first-child{background:var(--accent);}
+.recruiter-progress-card .application-progress>li[aria-current=step]{color:var(--accent);font-weight:600;}
+.recruiter-progress-card .application-terminal{font-size:13px;line-height:1.8;margin:22px 0;padding-left:12px;border-left:3px solid var(--line);color:var(--muted);}
+.recruiter-progress-card .application-terminal[data-stage=elendi]{border-left-color:var(--accent);color:var(--accent);}
+.recruiter-progress-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:auto;padding-top:18px;border-top:1px solid var(--line);}
+.recruiter-progress-actions>.comparison-checkbox{font-size:11px;min-height:44px;margin:0;display:inline-flex;align-items:center;gap:8px;}
+.recruiter-progress-actions>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.recruiter-progress-actions .portal-button,.recruiter-progress-change{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 12px;font-size:12px;line-height:1.6;border-radius:3px;}
+.recruiter-progress-actions .portal-button{gap:8px;}
+.recruiter-progress-change{border:1px solid var(--accent-line);background:var(--card);color:var(--accent);}
+.recruiter-progress-change:hover:not(:disabled){background:var(--accent-tint);}
+.recruiter-progress-change:disabled{opacity:.55;cursor:not-allowed;}
+.recruiter-progress-lock{font-size:11px;line-height:1.8;color:var(--muted);margin-top:12px;}
+@media(max-width:1050px){.recruiter-progress-cards{grid-template-columns:minmax(0,1fr);}}
+@media(max-width:520px){
+ .recruiter-progress-card{padding:18px;}
+ .recruiter-progress-heading{gap:12px;}
+ .recruiter-progress-heading h2{font-size:19px;}
+ .recruiter-progress-heading p{font-size:12px;}
+ .recruiter-progress-heading .recruiter-progress-email{font-size:10px;}
+ .recruiter-progress-score strong{font-size:22px;}
+ .recruiter-progress-card .application-progress{gap:5px;}
+ .recruiter-progress-card .application-progress>li{font-size:9px;overflow-wrap:normal;}
+ .recruiter-progress-actions>.comparison-checkbox{width:100%;}
+ .recruiter-progress-actions>div{width:100%;gap:8px;}
+ .recruiter-progress-actions>div>*{flex:1;min-width:0;}
+ .recruiter-progress-actions .portal-button,.recruiter-progress-change{padding:10px 8px;font-size:11px;}
+ .recruiter-progress-actions .portal-button>span{display:none;}
+}

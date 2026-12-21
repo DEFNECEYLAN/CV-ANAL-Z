@@ -40,7 +40,6 @@ html :is(.candidate-shell,.recruiter-shell)>:is(.candidate-header,.recruiter-hea
 .job-workflow .job-record:has(.job-history) {height:auto;}
 .profile-resource-links {display:flex;gap:12px 24px;flex-wrap:wrap;margin:12px 0 24px;font-size:12px;color:var(--accent);}
 .profile-resource-links a {display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:4px;}
-.profile-page .profile-section-links {position:sticky;top:0;z-index:10;background:var(--paper);padding:10px 0;}
 .profile-form-section,.profile-sharing {scroll-margin-top:110px;}
 .profile-heading-actions {align-items:center;}
 .profile-page #profile-save-help {margin:12px 0 24px;}
@@ -56,11 +55,10 @@ html :is(.candidate-shell,.recruiter-shell)>:is(.candidate-header,.recruiter-hea
 .auth-entry .auth-switch {padding-bottom:8px;overflow:visible;}
 .auth-entry .auth-form {padding-bottom:20px;}
 .site-footer {flex-shrink:0;}
-@media(min-width:1201px){.profile-page .profile-section-links{top:92px;}.profile-form-section,.profile-sharing{scroll-margin-top:200px;}html :is(.candidate-shell,.recruiter-shell)>:is(.candidate-header,.recruiter-header){position:sticky;top:0;}}
+@media(min-width:1201px){html :is(.candidate-shell,.recruiter-shell)>:is(.candidate-header,.recruiter-header){position:sticky;top:0;}}
 @media(max-width:600px){
  .candidate-shell .candidate-header-account,.recruiter-account {display:flex;justify-content:space-between;gap:12px;}
  .workspace-account-menu {max-width:calc(100% - 65px);}
- .profile-page .profile-section-links {position:static;}
  .application-progress {gap:4px;}
  .application-progress>li {font-size:9px;overflow-wrap:anywhere;}
  .notification-center .notification-read-state {flex-basis:auto;}

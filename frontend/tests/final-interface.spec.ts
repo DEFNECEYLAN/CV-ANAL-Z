@@ -43,7 +43,7 @@ test("a confirmed CV upload remains confirmed when refreshing its list fails",as
  await expect(page.getByRole("alert").filter({hasText:"İşleminiz kaydedildi"})).toHaveCount(0);expect(writes).toBe(1);
 });
 
-test("profile sections are keyboard reachable and the top save control saves the current form",async({page})=>{
+test("profile remains a single form and the top save control saves the current form",async({page})=>{
  await setup(page);let writes=0;
  await page.route("**/api/candidate/profile",route=>{
   if(route.request().method()==="GET")return route.fulfill({json:profile});
@@ -56,10 +56,9 @@ test("profile sections are keyboard reachable and the top save control saves the
  await expect(quick).toBeEnabled();await quick.click();
  await expect(page.getByRole("status").filter({hasText:"Profiliniz kaydedildi"})).toBeVisible();
  expect(writes).toBe(1);
- const link=page.getByRole("navigation",{name:"Profil bölümleri"}).getByRole("link",{name:"Diller",exact:true});
- await link.focus();await page.keyboard.press("Enter");
- await expect(page).toHaveURL(/#profile-languages-section$/);
- await expect(page.getByRole("heading",{name:"Yabancı Diller",exact:true})).toBeInViewport();
+ await expect(page.getByRole("navigation",{name:"Profil bölümleri",exact:true})).toHaveCount(0);
+ const languages=page.getByRole("heading",{name:"Yabancı Diller",exact:true});
+ await languages.scrollIntoViewIfNeeded();await expect(languages).toBeInViewport();
 });
 
 test("notification pagination retries its cursor while preserving already loaded items",async({page})=>{

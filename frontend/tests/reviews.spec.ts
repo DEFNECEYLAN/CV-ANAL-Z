@@ -93,7 +93,7 @@ with SessionLocal() as db:
   await page.goto("/ik");
   await page.getByRole("button",{name:"Aşama panosu",exact:true}).click();
   const card=page.locator("article").filter({has:page.locator(`a[href="/ik/aday/${id}"]`)});
-  await card.getByRole("combobox",{name:"Aşama",exact:true}).selectOption("teklif");
+  await card.getByRole("button",{name:"Aşamayı değiştir",exact:true}).click();await page.getByLabel("Yeni aşama",{exact:true}).selectOption("teklif");
   dialog=page.getByRole("dialog",{name:"Aşama değişikliğini kaydedin"});
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("Değişiklik gerekçesi").fill("Görüşme bulguları ve pozisyon gereksinimleri doğrultusunda teklif aşamasına geçildi.");
@@ -107,9 +107,8 @@ with SessionLocal() as db:
   await page.goto("/ik");
   await page.getByRole("button",{name:"Aşama panosu",exact:true}).click();
   const dragCard=page.locator("article").filter({has:page.locator(`a[href="/ik/aday/${id}"]`)});
-  const transfer=await page.evaluateHandle(()=>new DataTransfer());
-  await dragCard.dispatchEvent("dragstart",{dataTransfer:transfer});
-  await page.getByRole("region",{name:"Ön eleme aşaması",exact:true}).dispatchEvent("drop",{dataTransfer:transfer});
+  await dragCard.getByRole("button",{name:"Aşamayı değiştir",exact:true}).click();
+  await page.getByLabel("Yeni aşama",{exact:true}).selectOption("on_eleme");
   dialog=page.getByRole("dialog",{name:"Aşama değişikliğini kaydedin"});
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("Değişiklik gerekçesi").fill("Ek teknik kanıtları değerlendirmek için başvuru yeniden ön eleme aşamasına alındı.");

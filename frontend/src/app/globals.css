@@ -521,7 +521,8 @@ button:disabled { cursor: wait; }
 .stage-dialog-candidate {font-size:14px;color:var(--muted);}
 .stage-dialog-route {padding:15px;background:var(--sand);margin:18px 0;font-size:14px;color:var(--pine);}
 .stage-dialog-route span {margin:0 10px;}
-.stage-dialog label {font-size:12px;font-weight:500;}
+.stage-dialog label {display:block;margin-top:18px;font-size:12px;font-weight:500;}
+.stage-dialog select {display:block;width:100%;min-height:44px;margin-top:9px;padding:12px;border:1px solid var(--line);background:var(--paper);border-radius:3px;font-size:14px;color:var(--ink);}
 .stage-dialog textarea {display:block;width:100%;margin-top:9px;padding:12px;border:1px solid var(--line);background:var(--paper);border-radius:3px;font-size:13px;line-height:1.8;resize:vertical;}
 .stage-dialog-help {font-size:11px;line-height:1.8;color:var(--muted);margin-top:10px;}
 .stage-dialog-actions {display:flex;justify-content:flex-end;gap:24px;align-items:center;margin-top:24px;font-size:13px;}

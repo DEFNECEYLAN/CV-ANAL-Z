@@ -24,6 +24,26 @@ async function fixture(page:Page,{empty=false,statsError=false,applicationsError
 }
 const checkbox=(page:Page,id:number)=>page.getByRole("checkbox",{name:new RegExp(`başvuru ${id}$`)});
 
+test("progress cards keep names and repeat badges readable without horizontal columns",async({page})=>{
+ await fixture(page);
+ const stages=['basvuru','on_eleme','sinav','mulakat','teklif','elendi','geri_cekildi'];
+ await page.route('**/api/applications',route=>route.fulfill({json:stages.map((stage,index)=>({...initialRows[0],id:100+index,full_name:'Defne Ceylan',email:'defne@example.com',stage,score:41+index}))}));
+ await page.goto('/ik?view=board&sort=name');const cards=page.locator('.recruiter-progress-card');const first=page.locator('.recruiter-progress-card[data-application-id="100"]');await expect(cards).toHaveCount(7);
+ await expect(page.locator('.recruiter-board')).toHaveCount(0);await expect(page.locator('.recruiter-progress-card .application-progress')).toHaveCount(5);
+ await expect(page.locator('.recruiter-progress-card[data-application-id="105"]').locator('.application-progress')).toHaveCount(0);await expect(page.locator('.recruiter-progress-card[data-application-id="105"]')).toContainText('Süreç durumu: Elendi');
+ await expect(page.locator('.recruiter-progress-card[data-application-id="106"]').getByRole('button',{name:'Aşamayı değiştir',exact:true})).toBeDisabled();
+ for(const width of [320,390,768,1440]){
+  await page.setViewportSize({width,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  const name=await first.getByRole('heading',{name:'Defne Ceylan',exact:true}).boundingBox();expect(name!.height).toBeLessThan(75);expect(name!.width).toBeGreaterThan(90);
+  const badge=first.getByText('Tekrarlayan başvuru',{exact:true});expect((await badge.boundingBox())!.height).toBeLessThan(38);expect(await badge.evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeLessThanOrEqual(12);
+  const active=page.locator('.recruiter-progress-card[data-application-id="103"]').locator('[aria-current="step"]');await expect(active).toHaveText('Mülakat');
+  if(width===390)await first.screenshot({path:'../work/hr-progress-card-mobile.png'});
+ }
+ await page.screenshot({path:'../work/hr-progress-cards-desktop.png',fullPage:true});
+ await first.getByRole('button',{name:'Aşamayı değiştir',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Aşama değişikliğini kaydedin',exact:true});await expect(dialog.getByLabel('Yeni aşama',{exact:true})).toBeFocused();
+ await expect(dialog.getByRole('option',{name:'Geri çekildi',exact:true})).toHaveCount(0);await dialog.getByLabel('Yeni aşama',{exact:true}).selectOption('on_eleme');await dialog.getByRole('button',{name:'Vazgeç',exact:true}).click();await expect(first.locator('[aria-current="step"]')).toHaveText('Başvuru');
+});
+
 test("report links retain stage, job and Türkiye date boundaries and can be cleared",async({page})=>{
   await fixture(page);
   const rows=[
@@ -71,11 +91,11 @@ test("comparison survives view changes, respects job and identity constraints an
 });
 
 test("both views require confirmation for stage changes and preserve terminal withdrawals",async({page})=>{
-  const writes=await fixture(page);await page.goto("/ik");await page.getByRole("button",{name:"Aşama panosu",exact:true}).click();const terminal=page.getByRole("region",{name:"Geri çekildi aşaması",exact:true});const card=terminal.locator("article");await expect(card).toHaveAttribute("draggable","false");await expect(card.getByLabel("Aşama",{exact:true})).toBeDisabled();
+  const writes=await fixture(page);await page.goto("/ik");await page.getByRole("button",{name:"Aşama panosu",exact:true}).click();const card=page.getByRole("article",{name:"Ege Demir",exact:true});await expect(card).not.toHaveAttribute("draggable");await expect(card.getByRole("button",{name:"Aşamayı değiştir",exact:true})).toBeDisabled();await expect(card).toContainText("Süreç durumu: Geri çekildi");
   await page.getByRole("button",{name:"Liste görünümü",exact:true}).click();const row=page.getByRole("row").filter({has:page.getByRole("link",{name:"Deniz Akın",exact:true})});await row.getByLabel("Aşama",{exact:true}).selectOption("mulakat");
   const dialog=page.getByRole("dialog",{name:"Aşama değişikliğini kaydedin",exact:true});await expect(dialog).toBeVisible();expect(writes).toHaveLength(0);await dialog.getByRole("button",{name:"Vazgeç",exact:true}).click();await expect(row.getByLabel("Aşama",{exact:true})).toHaveValue("basvuru");
   await row.getByLabel("Aşama",{exact:true}).selectOption("mulakat");await dialog.getByLabel("Değişiklik gerekçesi",{exact:true}).fill("Görüşmede teknik deneyimi ayrıntılı değerlendireceğiz.");await dialog.getByRole("button",{name:"Değişikliği kaydet",exact:true}).click();await expect(dialog).not.toBeVisible();await expect(row.getByLabel("Aşama",{exact:true})).toHaveValue("mulakat");expect(writes).toHaveLength(1);
-  await page.getByRole("button",{name:"Aşama panosu",exact:true}).click();await expect(page.getByRole("region",{name:"Mülakat aşaması",exact:true}).getByRole("link",{name:/Deniz Akın/})).toBeVisible();await page.screenshot({path:"../work/recruiter-board-desktop.png",fullPage:true});
+  await page.getByRole("button",{name:"Aşama panosu",exact:true}).click();const updated=page.getByRole("article",{name:"Deniz Akın",exact:true});await expect(updated.locator('[aria-current="step"]')).toHaveText("Mülakat");await updated.getByRole("button",{name:"Aşamayı değiştir",exact:true}).click();await dialog.getByLabel("Yeni aşama",{exact:true}).selectOption("teklif");await dialog.getByLabel("Değişiklik gerekçesi",{exact:true}).fill("Görüşme kanıtları doğrultusunda teklif aşamasına geçiliyor.");await dialog.getByRole("button",{name:"Değişikliği kaydet",exact:true}).click();await expect(dialog).not.toBeVisible();await expect(updated.locator('[aria-current="step"]')).toHaveText("Teklif");expect(writes).toHaveLength(2);await page.screenshot({path:"../work/recruiter-board-desktop.png",fullPage:true});
 });
 
 test("summary failure leaves applications usable and application failure is not an empty result",async({page})=>{
