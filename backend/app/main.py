@@ -163,6 +163,9 @@ class JobBody(BaseModel):
 
     @model_validator(mode="after")
     def consistent_location(self):
+        marker={"uzaktan":"remote","remote":"remote","hibrit":"hybrid","hybrid":"hybrid"}.get(self.location.strip().casefold().replace("\u0307",""))
+        if marker and self.work_mode not in {"unspecified",marker}:
+            raise ValueError("Konum ve çalışma biçimi çelişiyor. Uzaktan/Hibrit bilgisini çalışma biçimiyle eşleştirin veya konuma şehir yazın.")
         self.location=job_location(self.location,self.work_mode)
         return self
 

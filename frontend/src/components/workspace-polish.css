@@ -58,10 +58,15 @@ html :is(.candidate-shell,.recruiter-shell)>:is(.candidate-header,.recruiter-hea
 @media(min-width:1201px){html :is(.candidate-shell,.recruiter-shell)>:is(.candidate-header,.recruiter-header){position:sticky;top:0;}}
 @media(max-width:600px){
  .candidate-shell .candidate-header-account,.recruiter-account {display:flex;justify-content:space-between;gap:12px;}
- .workspace-account-menu {max-width:calc(100% - 65px);}
  .application-progress {gap:4px;}
  .application-progress>li {font-size:9px;overflow-wrap:anywhere;}
  .notification-center .notification-read-state {flex-basis:auto;}
+}
+
+@media(max-width:650px){
+ :is(.candidate-header-account,.recruiter-account)>.workspace-account-menu {flex:1 1 0;min-width:0;max-width:none;}
+ :is(.candidate-header-account,.recruiter-account)>.workspace-account-menu>summary {justify-content:flex-end;}
+ :is(.candidate-header-account,.recruiter-account)>.workspace-account-menu>summary>span {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.5;text-align:right;}
 }
 
 .job-workflow .job-list:has(.job-history) .job-record{align-self:start;height:auto;}

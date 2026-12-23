@@ -123,7 +123,7 @@
 @media (max-width: 600px) {
   .candidate-shell .candidate-header { grid-template-columns: minmax(0, 1fr); gap: 5px; }
   .candidate-shell .candidate-header .wordmark { font-size: 26px; padding-bottom: 6px; }
-  .candidate-shell .candidate-header-account { grid-row: 2; justify-self: stretch; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 16px; border-left: 0; padding-left: 0; }
+  .candidate-shell .candidate-header-account { grid-row: 2; justify-self: stretch; display: flex; justify-content: space-between; gap: 12px; border-left: 0; padding-left: 0; }
   .candidate-shell .candidate-header .candidate-profile-name { font-size: 12px; }
   .candidate-shell .candidate-header nav { grid-row: 3; gap: 24px; }
   .candidate-shell .candidate-header nav a { font-size: 13px; }
