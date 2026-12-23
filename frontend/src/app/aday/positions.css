@@ -27,7 +27,7 @@
 .candidate-positions .position-card:hover { border-color:var(--accent-line); }
 .candidate-positions .position-card[data-selected="true"] { border-color:var(--accent); box-shadow:inset 3px 0 0 var(--accent); }
 .candidate-positions .position-card-open { padding:21px 22px 18px; }
-.positions-card-top { display:flex; align-items:center; gap:10px; margin-bottom:16px; }
+.positions-card-top { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:16px; }
 .positions-small-icon { display:inline-grid; place-items:center; width:32px; height:32px; border:1px solid var(--accent-line); border-radius:4px; background:var(--accent-tint); color:var(--accent); flex-shrink:0; }
 .positions-small-icon svg { width:18px; height:18px; }
 .positions-level { font-size:11px; color:var(--muted); }
@@ -123,3 +123,5 @@
 .flow-result .positions-score-label {font-size:14px;color:var(--ink);font-weight:500;}
 .candidate-positions button:disabled {cursor:wait;}
 @media(max-width:650px){.positions-form-fields :is(select,input:not([type="file"]),textarea),.flow-apply :is(input,textarea){font-size:16px;}.positions-detail-empty{display:none;}.flow-result>header{flex-direction:row;gap:14px;}.flow-result>header .eyebrow{font-size:9px;letter-spacing:1px;}.flow-result h2{font-size:23px;}}
+
+.positions-description {white-space:pre-line;overflow-wrap:anywhere;}

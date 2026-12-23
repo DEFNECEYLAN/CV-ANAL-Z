@@ -1,5 +1,6 @@
 import {analyzeAndApply,privateAnalysis} from "./support/flow";
 import {test,expect,type Page} from "@playwright/test";
+import careerPositions from "./fixtures/career-positions.json";
 
 const jobs=[
   {id:101,title:"Backend Geliştirici",department:"Mühendislik",level:"Mid",location:"İstanbul / Hibrit",description:"Python ve SQL ile kurumsal servisler geliştirin.",skills:["Python","SQL","FastAPI","Docker","Git","Pytest"],status:"published",version:4,created_at:"2026-11-01",updated_at:"2026-11-01"},
@@ -7,13 +8,13 @@ const jobs=[
   {id:103,title:"Arayüz Geliştirici",department:"Mühendislik",level:"Junior",location:"Uzaktan",description:"Web arayüzleri geliştirin.",skills:["React","TypeScript"],status:"published",version:1,created_at:"2026-11-01",updated_at:"2026-11-01"},
 ];
 
-async function fixture(page:Page){
+async function fixture(page:Page,positions=jobs){
   await page.route("**/api/**",async route=>{
     const path=new URL(route.request().url()).pathname.replace("/api","");
     const data:Record<string,unknown>={
       "/auth/me":{role:"candidate",name:"Görünüm Kontrolü",email:"positions-check@example.com",token:""},
       "/notifications/unread-count":{unread_count:0},
-      "/jobs":jobs,
+      "/jobs":positions,
       "/candidate/cvs":{items:[],total_count:0},
       "/candidate/saved-jobs/ids":{job_ids:[],total_count:0,max_items:100},
       "/exams":[
@@ -27,6 +28,31 @@ async function fixture(page:Page){
     return route.fulfill({status:404,json:{detail:"Beklenmeyen kontrol isteği"}});
   });
 }
+
+test("diverse departments support Turkish/ASCII and unordered multi-word searches",async({page})=>{
+ await fixture(page,[...jobs,...careerPositions]);await page.goto('/aday');const cards=page.locator('.positions-job-list article');await expect(cards).toHaveCount(10);
+ const department=page.getByLabel('Departman',{exact:true});const level=page.getByLabel('Deneyim seviyesi',{exact:true});const search=page.getByLabel('Pozisyon veya yetkinlik',{exact:true});
+ await expect(department.getByRole('option',{name:'Tüm departmanlar (10)',exact:true})).toHaveCount(1);
+ await expect(level.getByRole('option')).toHaveText(['Tüm seviyeler (10)','Başlangıç (Junior) (4)','Orta seviye (Mid) (5)','Kıdemli (Senior) (1)']);
+ for(const query of ['IZMIR TASARIM','İzmir tasarım','  tasarim   izmir  ']){await search.fill(query);await expect(cards).toHaveCount(1);await expect(cards.first()).toContainText('Grafik Tasarım Uzmanı');}
+ await expect(department.getByRole('option',{name:'Tasarım (1)',exact:true})).toHaveCount(1);await department.selectOption('Tasarım');await level.selectOption('Mid');await expect(cards).toHaveCount(1);
+ await expect(page.locator('.positions-filter-summary')).toContainText('Orta seviye (Mid)');await page.getByRole('button',{name:'Filtreleri temizle',exact:true}).click();await expect(cards).toHaveCount(10);
+ for(const query of ['ISTANBUL','İSTANBUL','istanbul']){await search.fill(query);await expect(cards).toHaveCount(4);}
+ await search.fill('indesign');await expect(cards).toHaveCount(1);await expect(cards.first()).toContainText('Grafik Tasarım Uzmanı');
+ await search.fill('uzaktan');await department.selectOption('Müşteri Deneyimi');await expect(cards).toHaveCount(1);await expect(cards.first()).toContainText('Müşteri Deneyimi Temsilcisi');
+ for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
+});
+
+test("facet counts stay accurate and no-result combinations clear together",async({page})=>{
+ await fixture(page,[...jobs,...careerPositions]);await page.goto('/aday');const cards=page.locator('.positions-job-list article');const department=page.getByLabel('Departman',{exact:true});const level=page.getByLabel('Deneyim seviyesi',{exact:true});
+ await department.selectOption('İnsan Kaynakları');await expect(cards).toHaveCount(1);await expect(level.getByRole('option',{name:'Başlangıç (Junior) (1)',exact:true})).toHaveCount(1);await expect(level.getByRole('option',{name:'Kıdemli (Senior) (0)',exact:true})).toHaveCount(1);
+ await level.selectOption('Senior');await expect(cards).toHaveCount(0);await expect(page.getByRole('heading',{name:'Aramanızla eşleşen ilan bulunamadı.',exact:true})).toBeVisible();await page.getByRole('button',{name:'Tüm ilanları göster',exact:true}).click();await expect(cards).toHaveCount(10);await expect(department).toHaveValue('');await expect(level).toHaveValue('');
+});
+
+test("legacy department and level formatting does not duplicate filter options",async({page})=>{
+ const hr=careerPositions.find(row=>row.department==='İnsan Kaynakları')!;await fixture(page,[...jobs,...careerPositions,{...hr,id:999,department:' insan   kaynakları ',level:' junior '}]);await page.goto('/aday');const department=page.getByLabel('Departman',{exact:true});const level=page.getByLabel('Deneyim seviyesi',{exact:true});
+ await expect(department.getByRole('option',{name:'İnsan Kaynakları (2)',exact:true})).toHaveCount(1);await department.selectOption('İnsan Kaynakları');await level.selectOption('Junior');await expect(page.locator('.positions-job-list article')).toHaveCount(2);await expect(level.getByRole('option')).toHaveCount(4);
+});
 
 test("position search combines department and experience filters and clears no-results state",async({page})=>{
   await fixture(page);await page.goto("/aday");

@@ -10,6 +10,7 @@ import "@/components/site-chrome.css";
 import "@/components/workspace-polish.css";
 import {SiteFooter} from "@/components/SiteFooter";
 import {PrivacyNotice} from "@/components/PrivacyNotice";
+import {NavigationScroll} from "@/components/NavigationScroll";
 
 const plex = IBM_Plex_Sans({
   subsets: ["latin", "latin-ext"],
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html data-scroll-behavior="smooth" lang="tr" className={`${plex.variable} h-full`}>
       <body className="min-h-full antialiased" style={{ fontFamily: "var(--font-plex), sans-serif" }}>
+        <NavigationScroll/>
         <div className="site-content">{children}</div>
         <SiteFooter/>
         <PrivacyNotice controllerName={process.env.KVKK_CONTROLLER_NAME} contactEmail={process.env.KVKK_CONTACT_EMAIL}/>

@@ -1,0 +1,184 @@
+[
+  {
+    "id": 9,
+    "title": "Dijital Pazarlama Uzmanı",
+    "department": "Pazarlama",
+    "level": "Mid",
+    "location": "İstanbul",
+    "description": "Dijital kanallarda içerik ve kampanya çalışmalarını planlayacak, performans verilerini anlamlı aksiyonlara dönüştürecek bir Dijital Pazarlama Uzmanı arıyoruz.\n\nSorumluluklar\n• İçerik takvimini hazırlamak ve kampanya süreçlerini ilgili ekiplerle yürütmek.\n• SEO çalışmalarıyla organik görünürlüğü geliştirmek.\n• Google Ads kampanyalarını takip etmek ve Google Analytics verilerini yorumlamak.\n• Kampanya sonuçlarını Excel üzerinden raporlamak.\n\nAranan yetkinlikler\nSEO, Google Analytics, Google Ads ve içerik pazarlaması konularında uygulama deneyimi; veriye dayalı değerlendirme ve düzenli raporlama becerisi. İngilizce içerik takibi ve ekipler arası iletişim tercih sebebidir.",
+    "skills": [
+      "SEO",
+      "Google Analytics",
+      "Google Ads",
+      "İçerik Pazarlaması",
+      "Excel"
+    ],
+    "preferred_skills": [
+      "İngilizce",
+      "İletişim"
+    ],
+    "work_mode": "hybrid",
+    "employment_type": "full_time",
+    "application_deadline": null,
+    "created_at": "2026-12-23T09:07:57.359374",
+    "status": "published",
+    "version": 2,
+    "updated_at": "2026-12-23T09:07:58.403025Z"
+  },
+  {
+    "id": 10,
+    "title": "Satış Operasyon Uzmanı",
+    "department": "Satış",
+    "level": "Mid",
+    "location": "Ankara",
+    "description": "Satış ekibinin teklif, müşteri takibi ve raporlama süreçlerini düzenli yürütecek bir Satış Operasyon Uzmanı arıyoruz.\n\nSorumluluklar\n• CRM kayıtlarını güncel tutmak ve müşteri taleplerinin takibini yapmak.\n• Teklif hazırlama ve sipariş takibi süreçlerinde satış ekibini desteklemek.\n• Satış raporlama çalışmalarını Excel ile hazırlamak.\n• Müşteri ilişkileri süreçlerinde ilgili ekipler arasında bilgi akışını sağlamak.\n\nAranan yetkinlikler\nCRM, Excel, satış raporlama, müşteri ilişkileri ve teklif hazırlama konularında deneyim; planlama ve takip becerisi. Power BI ile raporlama deneyimi ve İngilizce bilgisi tercih sebebidir.",
+    "skills": [
+      "CRM",
+      "Excel",
+      "Satış Raporlama",
+      "Müşteri İlişkileri",
+      "Teklif Hazırlama"
+    ],
+    "preferred_skills": [
+      "Power BI",
+      "İngilizce"
+    ],
+    "work_mode": "onsite",
+    "employment_type": "full_time",
+    "application_deadline": null,
+    "created_at": "2026-12-23T09:07:59.792114",
+    "status": "published",
+    "version": 2,
+    "updated_at": "2026-12-23T09:08:00.776976Z"
+  },
+  {
+    "id": 11,
+    "title": "Finans ve Muhasebe Uzmanı",
+    "department": "Finans",
+    "level": "Senior",
+    "location": "İstanbul",
+    "description": "Finansal kayıtların doğruluğunu ve dönemsel raporların düzenli hazırlanmasını destekleyecek deneyimli bir Finans ve Muhasebe Uzmanı arıyoruz.\n\nSorumluluklar\n• Ön muhasebe kayıtlarını ve belge akışını takip etmek.\n• Cari hesap takibi ve mutabakat çalışmalarını yürütmek.\n• Tahsilat, ödeme ve nakit akışı bilgilerini ilgili ekiplerle koordine etmek.\n• Excel kullanarak dönemsel finansal raporlama hazırlamak.\n\nAranan yetkinlikler\nExcel, ön muhasebe, cari hesap takibi, mutabakat ve finansal raporlama konularında uygulama deneyimi; dikkatli kayıt tutma ve süreç takibi. ERP sistemleri ve bütçe takibi deneyimi tercih sebebidir.",
+    "skills": [
+      "Excel",
+      "Ön Muhasebe",
+      "Cari Hesap Takibi",
+      "Mutabakat",
+      "Finansal Raporlama"
+    ],
+    "preferred_skills": [
+      "ERP",
+      "Bütçe Takibi"
+    ],
+    "work_mode": "onsite",
+    "employment_type": "full_time",
+    "application_deadline": null,
+    "created_at": "2026-12-23T09:08:01.960181",
+    "status": "published",
+    "version": 2,
+    "updated_at": "2026-12-23T09:08:03.002934Z"
+  },
+  {
+    "id": 12,
+    "title": "İnsan Kaynakları Asistanı",
+    "department": "İnsan Kaynakları",
+    "level": "Junior",
+    "location": "İstanbul",
+    "description": "İşe alım ve çalışan deneyimi süreçlerinin günlük koordinasyonunda görev alacak bir İnsan Kaynakları Asistanı arıyoruz.\n\nSorumluluklar\n• Başvuruların ve aday iletişiminin düzenli takibini yapmak.\n• Görüşme takvimlerinin oluşturulmasına ve organizasyonuna destek olmak.\n• Excel üzerinde süreç raporlarını ve takip listelerini güncellemek.\n• İnsan kaynakları ekibinin belge ve iletişim akışını desteklemek.\n\nAranan yetkinlikler\nExcel kullanımı, iletişim ve organizasyon becerisi; işe alım ve aday takibi süreçlerini öğrenmeye açık olmak. Staj veya proje çalışmalarında ekip koordinasyonu deneyimi ve İngilizce bilgisi tercih sebebidir.",
+    "skills": [
+      "Excel",
+      "İletişim",
+      "İşe Alım",
+      "Aday Takibi",
+      "Organizasyon"
+    ],
+    "preferred_skills": [
+      "Takım Çalışması",
+      "İngilizce"
+    ],
+    "work_mode": "hybrid",
+    "employment_type": "full_time",
+    "application_deadline": null,
+    "created_at": "2026-12-23T09:08:04.356309",
+    "status": "published",
+    "version": 2,
+    "updated_at": "2026-12-23T09:08:05.455482Z"
+  },
+  {
+    "id": 13,
+    "title": "Grafik Tasarım Uzmanı",
+    "department": "Tasarım",
+    "level": "Mid",
+    "location": "İzmir",
+    "description": "Dijital ve basılı iletişim materyallerini tutarlı bir görsel dille hazırlayacak bir Grafik Tasarım Uzmanı arıyoruz.\n\nSorumluluklar\n• Kampanya, sunum ve sosyal medya görsellerini tasarlamak.\n• Kurumsal görsel dil doğrultusunda tasarım dosyaları hazırlamak.\n• Tipografi, yerleşim ve görsel hiyerarşiyi içerik ihtiyaçlarına göre düzenlemek.\n• Tasarımları ilgili ekiplerle değerlendirerek geri bildirimleri uygulamak.\n\nAranan yetkinlikler\nAdobe Photoshop, Adobe Illustrator, tipografi, görsel tasarım ve Figma kullanımı; çalışmalarını bir portföyle aktarabilme. Adobe InDesign deneyimi ve ekip içi iletişim becerisi tercih sebebidir.",
+    "skills": [
+      "Adobe Photoshop",
+      "Adobe Illustrator",
+      "Tipografi",
+      "Görsel Tasarım",
+      "Figma"
+    ],
+    "preferred_skills": [
+      "Adobe InDesign",
+      "İletişim"
+    ],
+    "work_mode": "hybrid",
+    "employment_type": "full_time",
+    "application_deadline": null,
+    "created_at": "2026-12-23T09:08:06.735013",
+    "status": "published",
+    "version": 2,
+    "updated_at": "2026-12-23T09:08:07.650978Z"
+  },
+  {
+    "id": 14,
+    "title": "Müşteri Deneyimi Temsilcisi",
+    "department": "Müşteri Deneyimi",
+    "level": "Junior",
+    "location": "Türkiye",
+    "description": "Müşteri taleplerini dikkatle dinleyerek çözüm sürecini takip edecek bir Müşteri Deneyimi Temsilcisi arıyoruz.\n\nSorumluluklar\n• Gelen talepleri CRM üzerinde doğru ve anlaşılır biçimde kaydetmek.\n• Müşteri ilişkileri süreçlerinde açık ve çözüm odaklı iletişim kurmak.\n• İlgili ekiplerle koordinasyon sağlayarak açık taleplerin takibini yapmak.\n• Tekrarlayan sorunları ve geri bildirimleri Excel ile raporlamak.\n\nAranan yetkinlikler\nİletişim, CRM kullanımı, problem çözme, müşteri ilişkileri ve Excel becerileri; düzenli takip ve ekip çalışmasına yatkınlık. İngilizce bilgisi ve raporlama deneyimi tercih sebebidir.",
+    "skills": [
+      "İletişim",
+      "CRM",
+      "Problem Çözme",
+      "Müşteri İlişkileri",
+      "Excel"
+    ],
+    "preferred_skills": [
+      "İngilizce",
+      "Raporlama"
+    ],
+    "work_mode": "remote",
+    "employment_type": "full_time",
+    "application_deadline": null,
+    "created_at": "2026-12-23T09:08:08.786169",
+    "status": "published",
+    "version": 2,
+    "updated_at": "2026-12-23T09:08:09.773334Z"
+  },
+  {
+    "id": 15,
+    "title": "Lojistik Operasyon Sorumlusu",
+    "department": "Operasyon",
+    "level": "Mid",
+    "location": "Kocaeli",
+    "description": "Sipariş, stok ve sevkiyat süreçleri arasındaki koordinasyonu sağlayacak bir Lojistik Operasyon Sorumlusu arıyoruz.\n\nSorumluluklar\n• Stok yönetimi ve sevkiyat kayıtlarının güncelliğini takip etmek.\n• Tedarik zinciri sürecinde ilgili ekiplerle günlük operasyonu koordine etmek.\n• ERP kayıtlarını kontrol etmek ve operasyonel raporları Excel ile hazırlamak.\n• Teslimat planları ve süreç sapmaları hakkında ilgili ekiplere bilgi vermek.\n\nAranan yetkinlikler\nStok yönetimi, sevkiyat, Excel, tedarik zinciri ve ERP süreçlerinde deneyim; planlama, kayıt doğruluğu ve düzenli takip becerisi. Depo yönetimi ve raporlama deneyimi tercih sebebidir.",
+    "skills": [
+      "Stok Yönetimi",
+      "Sevkiyat",
+      "Excel",
+      "Tedarik Zinciri",
+      "ERP"
+    ],
+    "preferred_skills": [
+      "Depo Yönetimi",
+      "Raporlama"
+    ],
+    "work_mode": "onsite",
+    "employment_type": "full_time",
+    "application_deadline": null,
+    "created_at": "2026-12-23T09:08:10.867242",
+    "status": "published",
+    "version": 2,
+    "updated_at": "2026-12-23T09:08:12.275965Z"
+  }
+]

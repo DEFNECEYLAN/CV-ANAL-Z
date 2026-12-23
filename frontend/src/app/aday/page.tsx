@@ -1,4 +1,5 @@
 "use client";
+import {matchesPosition,positionOptions,positionLevelLabel} from "@/lib/position-filters";
 import {personName} from "@/lib/person-name";
 
 import Link from "next/link";
@@ -31,7 +32,7 @@ function CandidateWorkspace() {
   const detailRef=useRef<HTMLElement>(null);
   const headingRef=useRef<HTMLHeadingElement>(null);
   const errorRef=useRef<HTMLParagraphElement>(null);
-  const previousStep=useRef(1);
+  const previousView=useRef("1:");
   const [selected, setSelected] = useState<Job | null>(null);
   const [name, setName] = useState(session.name);
   const email=session.email;
@@ -56,11 +57,12 @@ function CandidateWorkspace() {
     return()=>{active=false;};
   },[libraryRetry]);
   useEffect(()=>{
-    if(previousStep.current===step)return;
-    previousStep.current=step;
-    const frame=requestAnimationFrame(()=>{if(errorRef.current){errorRef.current.focus();return;}headingRef.current?.focus({preventScroll:true});headingRef.current?.scrollIntoView({block:"start",behavior:"instant"});});
+    const view=`${step}:${selected?.id??""}`;
+    if(previousView.current===view)return;
+    previousView.current=view;
+    const frame=requestAnimationFrame(()=>{if(errorRef.current){errorRef.current.focus();return;}headingRef.current?.focus({preventScroll:true});window.scrollTo({top:0,left:0,behavior:"instant"});});
     return()=>cancelAnimationFrame(frame);
-  },[step]);
+  },[step,selected?.id]);
   useEffect(()=>{if(!error)return;const frame=requestAnimationFrame(()=>errorRef.current?.focus());return()=>cancelAnimationFrame(frame);},[error]);
   function retryLibrary(){setLibraryLoading(true);setLibraryError("");setLibraryRetry(value=>value+1);}
   function fileProblem(candidate:File){
@@ -76,11 +78,12 @@ function CandidateWorkspace() {
     return()=>{active=false;};
   }, [requestedJob]);
 
-  const departments=[...new Set(jobs.map(job=>job.department).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"tr"));
-  const levels=[...new Set(jobs.map(job=>job.level).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"tr"));
-  const search=query.trim().toLocaleLowerCase("tr");
-  const visibleJobs=jobs.filter(job=>(!department||job.department===department)&&(!level||job.level===level)&&(!search||[job.title,job.department,job.location,...job.skills].join(" ").toLocaleLowerCase("tr").includes(search)));
-  const filtersActive=Boolean(query||department||level);
+  const departments=positionOptions(jobs,"department",jobs.filter(job=>matchesPosition(job,{query,level})));
+  const levels=positionOptions(jobs,"level",jobs.filter(job=>matchesPosition(job,{query,department})));
+  const visibleJobs=jobs.filter(job=>matchesPosition(job,{query,department,level}));
+  const filtersActive=Boolean(query.trim()||department||level);
+  const filterSummary=[query.trim()?`Arama: ${query.trim()}`:"",department?`Departman: ${department}`:"",level?`Seviye: ${positionLevelLabel(level)}`:""].filter(Boolean).join(" · ");
+  const filtersLoading=jobsLoading&&jobs.length===0;
   function clearFilters(){setQuery("");setDepartment("");setLevel("");}
   async function refreshJobs(){
     setJobsLoading(true);setJobsError("");
@@ -137,24 +140,24 @@ function CandidateWorkspace() {
       <WorkflowSteps steps={[{label:"Pozisyonunu seç"},{label:"CV’ni seç"},{label:"Sonucunu gör"}]} current={step} onSelect={backTo}/>
       <header className="positions-heading"><div><p className="eyebrow">ADAY ÇALIŞMA ALANI / POZİSYONLAR</p><h1 ref={headingRef} tabIndex={-1}>{step===1?"Size uygun pozisyonu seçin.":step===2?"CV’nizi seçin, uyumunuzu görün.":"Sonucunuz ve sıradaki adımınız."}</h1><p>{step===1?"Hedefinizdeki rolü seçerek başlayın.":step===2?"Analiz başvuru göndermez. Sonucu gördükten sonra karar verebilirsiniz.":"CV’nizde eşleşen yetkinlikleri ve gelişim alanlarınızı inceleyin."}</p></div></header>
       {step===1&&<div className="positions-toolbar" role="search" aria-label="Pozisyon ara ve filtrele">
-        <div className="positions-search"><label htmlFor="position-query">Pozisyon veya yetkinlik</label><div><PositionIcon kind="search"/><input id="position-query" type="search" placeholder="Örn. Backend, Python, İstanbul" value={query} onChange={event=>setQuery(event.target.value)}/></div></div>
-        <div><label htmlFor="position-department">Departman</label><select id="position-department" value={department} onChange={event=>setDepartment(event.target.value)}><option value="">Tüm departmanlar</option>{departments.map(value=><option key={value}>{value}</option>)}</select></div>
-        <div><label htmlFor="position-level">Deneyim seviyesi</label><select id="position-level" value={level} onChange={event=>setLevel(event.target.value)}><option value="">Tüm seviyeler</option>{levels.map(value=><option key={value}>{value}</option>)}</select></div>
+        <div className="positions-search"><label htmlFor="position-query">Pozisyon veya yetkinlik</label><div><PositionIcon kind="search"/><input id="position-query" type="search" placeholder="Pozisyon, şehir veya yetkinlik arayın" maxLength={160} disabled={filtersLoading} aria-controls="positions-job-list" value={query} onChange={event=>setQuery(event.target.value)}/></div></div>
+        <div><label htmlFor="position-department">Departman</label><select id="position-department" disabled={filtersLoading} aria-controls="positions-job-list" value={department} onChange={event=>setDepartment(event.target.value)}><option value="">Tüm departmanlar ({departments.reduce((sum,item)=>sum+item.count,0)})</option>{departments.map(item=><option key={item.value} value={item.value}>{item.label} ({item.count})</option>)}</select></div>
+        <div><label htmlFor="position-level">Deneyim seviyesi</label><select id="position-level" disabled={filtersLoading} aria-controls="positions-job-list" value={level} onChange={event=>setLevel(event.target.value)}><option value="">Tüm seviyeler ({levels.reduce((sum,item)=>sum+item.count,0)})</option>{levels.map(item=><option key={item.value} value={item.value}>{item.label} ({item.count})</option>)}</select></div>
       </div>
       }
       {jobsError&&step!==1&&<p role="alert" className="positions-alert">{jobsError}</p>}
       <div className="positions-workspace" data-flow-step={step}>
         {step===1&&<section className="positions-list-section" aria-label="Açık pozisyonlar" aria-busy={jobsLoading}>
           <div className="positions-list-heading"><p role="status">{jobsLoading?"İlanlar yükleniyor…":jobsError?"İlan listesi güncellenemedi":<><strong>{visibleJobs.length}</strong> açık pozisyon{filtersActive&&<span> / {jobs.length} ilan içinde</span>}</>}</p><button type="button" onClick={()=>void refreshJobs()} disabled={jobsLoading}><PositionIcon kind="refresh"/>{jobsLoading?"Yükleniyor…":"İlan listesini yenile"}</button></div>
-          {filtersActive&&<div className="positions-filter-summary"><span>Arama ve filtreler uygulanıyor.</span><button type="button" onClick={clearFilters}>Filtreleri temizle</button></div>}
+          {filtersActive&&<div className="positions-filter-summary"><span>{filterSummary}</span><button type="button" onClick={clearFilters}>Filtreleri temizle</button></div>}
           {jobsError&&<p role="alert" className="positions-alert">{jobsError}</p>}
           {error&&!selected&&<p role="alert" className="positions-alert">{error}</p>}
           {!jobsLoading&&!jobsError&&jobs.length===0&&<div className="positions-list-empty"><PositionIcon kind="role"/><h2>Şu anda açık pozisyon bulunmuyor.</h2><p>Yeni ilanlar yayımlandığında burada listelenecek. CV’nizi bu sırada hazırlayabilirsiniz.</p><Link href="/aday/cvler">CV kütüphaneme git <span aria-hidden="true">↗</span></Link></div>}
           {!jobsLoading&&jobs.length>0&&visibleJobs.length===0&&<div className="positions-list-empty"><PositionIcon kind="search"/><h2>Aramanızla eşleşen ilan bulunamadı.</h2><p>Farklı bir pozisyon veya yetkinlik arayın ya da filtreleri temizleyin.</p><button type="button" onClick={clearFilters}>Tüm ilanları göster</button></div>}
-          <div className="positions-job-list">
+          <div id="positions-job-list" className="positions-job-list">
             {visibleJobs.map(job=><article key={job.id} className="position-card" aria-label={job.title} data-selected={selected?.id===job.id}>
               <button type="button" onClick={()=>chooseJob(job)} className="position-card-open" aria-pressed={selected?.id===job.id} aria-controls="position-detail">
-                <div className="positions-card-top"><span className="positions-small-icon"><PositionIcon kind="role"/></span><span className="positions-level">{job.level}</span>{selected?.id===job.id&&<span className="positions-selected">Seçili ilan</span>}</div>
+                <div className="positions-card-top"><span className="positions-small-icon"><PositionIcon kind="role"/></span><span className="positions-level">{positionLevelLabel(job.level)}</span>{selected?.id===job.id&&<span className="positions-selected">Seçili ilan</span>}</div>
                 <h2>{job.title}</h2><p className="positions-job-meta">{job.department} · {job.location}</p>
                 <p className="positions-job-excerpt">{job.description}</p>
                 <div className="positions-skills">{job.skills.slice(0,5).map(skill=><span key={skill}>{skill}</span>)}{job.skills.length>5&&<span>+{job.skills.length-5} yetkinlik</span>}</div>
@@ -171,8 +174,8 @@ function CandidateWorkspace() {
             <form onSubmit={analyze} className="positions-application-form" aria-busy={busy!==""}>
               <fieldset className="positions-form-fields" disabled={busy!==""}>
               <button type="button" className="flow-back" onClick={()=>backTo(1)}>← Pozisyonlara dön</button>
-              <p className="eyebrow">SEÇTİĞİNİZ POZİSYON</p><h2 className="font-display text-3xl">{selected.title}</h2><p className="positions-detail-meta">{selected.department} · {selected.location} · {selected.level}</p>
-              <JobFacts job={selected}/><details className="flow-secondary"><summary>İlan koşullarını incele</summary><button type="button" className="flow-back" onClick={()=>void refreshJobs()} disabled={jobsLoading}>İlan listesini yenile</button><p className="mt-3 text-sm leading-relaxed text-muted">{selected.description}</p>
+              <p className="eyebrow">SEÇTİĞİNİZ POZİSYON</p><h2 className="font-display text-3xl">{selected.title}</h2><p className="positions-detail-meta">{selected.department} · {selected.location} · {positionLevelLabel(selected.level)}</p>
+              <JobFacts job={selected}/><details className="flow-secondary"><summary>İlan koşullarını incele</summary><button type="button" className="flow-back" onClick={()=>void refreshJobs()} disabled={jobsLoading}>İlan listesini yenile</button><p className="positions-description mt-3 text-sm leading-relaxed text-muted">{selected.description}</p>
               {selected.skills.length>0&&<div className="positions-detail-skills"><p>Aranan yetkinlikler</p><ul>{selected.skills.map(skill=><li key={skill}>{skill}</li>)}</ul></div>}
               {(selected.preferred_skills??[]).length>0&&<div className="positions-detail-skills"><p>Tercih edilen yetkinlikler</p><ul>{selected.preferred_skills!.map(skill=><li key={skill}>{skill}</li>)}</ul></div>}
               </details>
