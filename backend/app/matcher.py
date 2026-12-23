@@ -88,6 +88,39 @@ _HEADING_BOUNDARY = r"(?m:^\s*(?:skills|technical skills|experience|work experie
 _CONTEXT_BOUNDARY = re.compile(r"[.!?;](?:\s+|$)|\n|" + _HEADING_BOUNDARY)
 _USAGE_VERB = re.compile(r"\b(?:develop(?:ed|ing)?|built|build(?:ing)?|implement(?:ed|ing)?|design(?:ed|ing)?|maintain(?:ed|ing)?|packag(?:e|ed|ing)|deploy(?:ed|ing)?|review(?:ed|ing)?|automat(?:e|ed|ing)|wrote|writ(?:e|ing)|used|using|optimiz(?:e|ed|ing)|gelistir\w*|kullan\w*|kurdu\w*|tasarla\w*|iyilestir\w*|hazirla\w*|yazdi\w*|yayinla\w*)\b")
 _USAGE_OBJECT = re.compile(r"\b(?:app(?:lication)?s?|api|services?|databases?|queries|projects?|tests?|pipelines?|deployments?|reports?|dashboards?|workflows?|systems?|uygulama\w*|servis\w*|proje\w*|sorgu\w*|test\w*|rapor\w*|sistem\w*|dagitim\w*)\b")
+# Concrete business work, rather than only software projects. New Turkish
+# verbs use affirmative inflections so nouns such as 'yönetim' are not actions.
+_BUSINESS_VERB = re.compile(
+    r"\b(?:managed|reported|coordinated|executed|operated|reconciled|scheduled|planned|produced|"
+    r"yonet(?:tim|tik|ti|tiler|tiniz|tigim|tigi|iyorum|iyoruz)|"
+    r"raporla(?:dim|dik|di|dilar|diniz|digim|digi|yorum|yoruz)|"
+    r"yurut(?:tum|tuk|tu|tuler|tunuz|tugum|tugu|uyorum|uyoruz)|"
+    r"gerceklestir(?:dim|dik|di|diler|diniz|digim|digi|iyorum|iyoruz)|"
+    r"planla(?:dim|dik|di|dilar|digim|digi|yorum|yoruz)|"
+    r"yap(?:tim|tik|ti|tilar|tigim|tigi|iyorum|iyoruz)|"
+    r"coz(?:dum|duk|du|duler|dugum|dugu|uyorum|uyoruz))\b"
+)
+_BUSINESS_OBJECT = re.compile(
+    r"\b(?:campaigns?|contents?|invoices?|accounts?|budgets?|reconciliations?|shipments?|inventory|"
+    r"customers?|candidates?|interviews?|recruitment|designs?|websites?|ads?|tickets?|"
+    r"kampanya\w*|icerik\w*|reklam\w*|web\s+site\w*|site\w*|surec\w*|"
+    r"fatura\w*|cari\s+hesap\w*|butce\w*|mutabakat\w*|stok\w*|sevkiyat\w*|"
+    r"tedarik\w*|depo\w*|musteri\w*|talep\w*|aday\w*|mulakat\w*|ise\s+alim\w*|"
+    r"tasarim\w*|afis\w*|gorsel\w*)\b"
+)
+
+
+def _affirmative_action(context, action):
+    before=context[:action.start()]
+    after=context[action.end():]
+    word=action.group()
+    if re.fullmatch(r"(?:gelistirme|kullanma|kullanim|hazirlan?ma|tasarlama|iyilestirme|yayinlama)(?:si|sini|sina|i|ini|ina|nin|da|dan)?",word):return False
+    if re.search(r"\b(?:not|never|without)(?:\s+been)?\s*$",before):return False
+    if re.search(r"\b(?:want|plan|intend|aim)\s+to\b",before):return False
+    if re.search(r"(?:madi\w*|medi\w*|miyor\w*|mamis\w*|memis\w*|mak|mek|mayi|meyi|maya|meye)$",word):return False
+    if re.match(r"\s+(?:etmedim|etmedik|etmiyorum|edemiyorum)\b",after):return False
+    if re.match(r"\s+(?:etmek\s+)?(?:istiyorum|planliyorum|hedefliyorum)\b",after):return False
+    return True
 MENTION_CREDIT = 0.5
 
 
@@ -133,7 +166,12 @@ def _usage_context(text, match):
     if line_start>=0 and not text[line_start+1:match.start()].strip():
         previous=text[max(0,text.rfind("\n",0,line_start)+1):line_start][-240:]
         if re.search(r"\b(?:using|with|in|ile)\s*$",previous):context=previous+" "+context
-    return bool(_USAGE_VERB.search(context) and _USAGE_OBJECT.search(context))
+    objects=[*_USAGE_OBJECT.finditer(context),*_BUSINESS_OBJECT.finditer(context)]
+    for action in [*_USAGE_VERB.finditer(context),*_BUSINESS_VERB.finditer(context)]:
+        # A word like 'design' must not act as both the action and work object.
+        if _affirmative_action(context,action) and any(obj.end()<=action.start() or obj.start()>=action.end() for obj in objects):
+            return True
+    return False
 
 
 def skill_needles(skill):

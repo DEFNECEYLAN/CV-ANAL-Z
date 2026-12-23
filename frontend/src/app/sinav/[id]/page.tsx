@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { api,ApiError } from "@/lib/api";
-import type { ExamPaper } from "@/lib/types";
+import type { ExamPaper, ExamQuestion } from "@/lib/types";
 
 const labels: Record<string, string> = {
   mcq: "Çoktan seçmeli",
@@ -19,6 +19,12 @@ function remainingLabel(deadline: string | null) {
   const minutes = String(Math.floor(left / 60)).padStart(2, "0");
   const seconds = String(left % 60).padStart(2, "0");
   return `${minutes}:${seconds}`;
+}
+
+function submittedAnswer(question:ExamQuestion){
+  if(question.kind!=="mcq")return question.body;
+  const index=question.body&&/^\d+$/.test(question.body)?Number(question.body):-1;
+  return question.options[index]??"Seçenek bilgisi bulunamadı.";
 }
 
 export default function ExamPage() {
@@ -178,7 +184,7 @@ export default function ExamPage() {
               )}
               {done && (
                 <div className="mt-4 text-sm">
-                  {question.body && <pre className="whitespace-pre-wrap rounded-2xl bg-paper p-3 font-sans">{question.body}</pre>}
+                  {question.body && <pre className="whitespace-pre-wrap rounded-2xl bg-paper p-3 font-sans">{submittedAnswer(question)}</pre>}
                   <p className="mt-2">
                     {question.awarded} puan · {question.feedback}
                   </p>

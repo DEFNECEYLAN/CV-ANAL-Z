@@ -144,19 +144,19 @@ def _scenario(title: str, level: str) -> dict:
         "skill": "Takım çalışması",
         "points": 25,
         "prompt": (
-            f"{level} bir {title} olarak kod incelemesinde bir ekip arkadaşının hatasını fark ettin. "
+            f"{level} seviyesinde {title} pozisyonunda çalışırken ortak bir işte ekip arkadaşının hatasını fark ettin. "
             "Nasıl geri bildirim verirsin? Somut yaz."
         ),
         "keywords": ["geri bildirim", "örnek", "çözüm", "saygı"],
     }
 
 
-def _open_gap(skill: str, level: str, self_test: bool = False) -> dict:
-    if self_test:
+def _open_gap(skill: str, level: str, self_test: bool = False, missing: bool = False) -> dict:
+    if self_test or not missing:
         prompt = f"{level} seviyede {skill} bilgini bir iş örneğiyle anlat. Ne yaptığını ve sonucu yaz."
     else:
         prompt = (
-            f"Bu ilanda {skill} eksik görünüyor. {level} seviyede bu yetkinliği bir iş örneğiyle nasıl gösterirsin? "
+            f"CV metninde {skill} gereksinimi için kanıt bulunamadı. {level} seviyede bu yetkinliği bir iş örneğiyle nasıl gösterirsin? "
             "Ne yaptığını ve sonucu yaz."
         )
     return {
@@ -200,7 +200,7 @@ def generate_questions(
 
     questions = [_mcq(ordered[0], level)]
     focus = ordered[1] if len(ordered) > 1 else ordered[0]
-    questions.append(_open_gap(focus, level, self_test))
+    questions.append(_open_gap(focus, level, self_test, missing=focus in missing))
     questions.append(_scenario(title, level))
     for skill in ordered:
         coded = _code(skill)
