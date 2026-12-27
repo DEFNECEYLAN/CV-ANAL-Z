@@ -92,6 +92,17 @@ test("authorization failures discard private snapshots",async()=>{
   await expect(api.me()).rejects.toThrow("Expired");expect(apiSnapshot("/candidate/cvs")).toBeUndefined();
 });
 
+test("an obsolete denial cannot clear a newly verified account's cache",async()=>{
+  let deny!:(value:Response)=>void;
+  confirmReadOwner({email:"old@example.com",role:"candidate"});
+  globalThis.fetch=()=>new Promise<Response>(resolve=>{deny=resolve;});
+  const obsolete=api.account();
+  forgetReadOwner();confirmReadOwner({email:"new@example.com",role:"candidate"});
+  globalThis.fetch=async()=>Response.json({items:[{id:2}]});await api.myCVs();
+  deny(Response.json({detail:"Old session expired"},{status:401}));await expect(obsolete).rejects.toThrow();
+  expect(apiSnapshot("/candidate/cvs")).toEqual({items:[{id:2}]});
+});
+
 test("a mutation forces a new read even if an older request is unfinished",async()=>{
   const pending:((value:Response)=>void)[]=[];let reads=0;
   globalThis.fetch=(_input,init)=>{

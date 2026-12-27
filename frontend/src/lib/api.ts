@@ -50,7 +50,7 @@ async function performRequest<T>(path: string, init?: RequestInit, token?: strin
     throw new Error("İşlem şu anda tamamlanamıyor. Lütfen daha sonra tekrar deneyin.");
   }
   if (!response.ok) {
-    if(response.status===401||response.status===403){pendingReads.clear();forgetReadOwner();}
+    if(typeof window!=="undefined"&&started===readAuthGeneration()&&(response.status===401||response.status===403)){pendingReads.clear();forgetReadOwner();}
     let detail = "İstek tamamlanamadı";
     try {
       const data = await response.json();
@@ -62,7 +62,7 @@ async function performRequest<T>(path: string, init?: RequestInit, token?: strin
     throw new ApiError(detail,response.status);
   }
   const value=displayNames(await response.json());
-  if(path==="/auth/me"){
+  if(path==="/auth/me"&&typeof window!=="undefined"){
     if(started!==readAuthGeneration())throw new ApiError("Oturum değişti. Yeniden deneyin.",401);
     confirmReadOwner(value as Session);
   }
