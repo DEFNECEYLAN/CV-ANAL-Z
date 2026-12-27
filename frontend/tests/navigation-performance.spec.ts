@@ -1,6 +1,6 @@
 import {test,expect} from "@playwright/test";
 
-test("workspace reuses verified identity and only combines simultaneous reads",async({page})=>{
+test("workspace reuses verified identity and recent public lists, reload stays fresh",async({page})=>{
   let identity=0,jobs=0,drafts=0;
   await page.route("**/api/**",async route=>{
     const path=new URL(route.request().url()).pathname.replace("/api","");
@@ -25,7 +25,7 @@ test("workspace reuses verified identity and only combines simultaneous reads",a
   await page.getByRole("link",{name:"Profilim",exact:true}).click();
   await page.getByRole("link",{name:"CV Analizi",exact:true}).click();
   await expect(page.getByRole("button",{name:/Başvurmadan analiz et/})).toBeVisible();
-  expect(identity).toBe(1);expect(jobs).toBe(2);
+  expect(identity).toBe(1);expect(jobs).toBe(1);
   await page.reload();await expect(page.getByRole("button",{name:/Başvurmadan analiz et/})).toBeVisible();
-  expect(identity).toBe(2);expect(jobs).toBe(3);
+  expect(identity).toBe(2);expect(jobs).toBe(2);
 });

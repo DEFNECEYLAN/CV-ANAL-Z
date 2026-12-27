@@ -58,6 +58,28 @@ def test_explicit_schema_setup_is_idempotent_and_keeps_database_empty(tmp_path):
     engine.dispose()
 
 
+@pytest.mark.parametrize("missing_table,missing_column", [(None,None),("notifications",None),(None,("users","phone"))])
+def test_postgres_startup_checks_all_tables_and_required_columns_in_one_read(missing_table,missing_column):
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+    rows=[(table.name,column.name) for table in Base.metadata.sorted_tables for column in table.columns
+          if table.name!=missing_table and (table.name,column.name)!=missing_column]
+    queries=[]
+    class Connection:
+        def execute(self,query):
+            queries.append(str(query))
+            return iter(rows)
+    @contextmanager
+    def connect():
+        yield Connection()
+    engine=SimpleNamespace(dialect=SimpleNamespace(name="postgresql"),connect=connect)
+    if missing_table or missing_column:
+        with pytest.raises(RuntimeError):require_schema(engine)
+    else:require_schema(engine)
+    assert len(queries)==1
+    assert "current_schema()" in queries[0] and "BASE TABLE" in queries[0]
+
+
 def test_application_original_survives_source_cv_deletion_without_json_exposure(clients):
     hr, candidate, _=clients
     jid=job(hr)

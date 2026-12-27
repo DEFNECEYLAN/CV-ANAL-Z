@@ -4,7 +4,7 @@ import Link from "next/link";
 import {useWorkspaceSession} from "@/components/WorkspaceSession";
 import {useCallback,useEffect,useState,type ReactNode} from "react";
 import {useRouter} from "next/navigation";
-import {api,ApiError} from "@/lib/api";
+import {api,ApiError,apiSnapshot,refreshReads} from "@/lib/api";
 import {candidateStage} from "@/lib/candidate-status";
 import {PositionIcon} from "@/components/PositionIcon";
 import "./summary.css";
@@ -14,9 +14,9 @@ const loadInterviews=()=>api.interviewAgenda("upcoming");
 const loadApplications=()=>api.myApplications();
 const loadNotifications=()=>api.notifications();
 
-function useSummaryResource<T>(load:()=>Promise<T>,revision:number){
+function useSummaryResource<T>(load:()=>Promise<T>,revision:number,path?:string){
   const router=useRouter();
-  const [result,setResult]=useState<{revision:number;data:T|null;error:string|null}|null>(null);
+  const [result,setResult]=useState<{revision:number;data:T|null;error:string|null}|null>(()=>{const data=path?apiSnapshot<T>(path):undefined;return data===undefined?null:{revision,data,error:null};});
   useEffect(()=>{
     let active=true;
     load().then(data=>{if(active)setResult({revision,data,error:null});}).catch((error:Error)=>{
@@ -44,13 +44,13 @@ function PanelState({loading,error,onRetry,children}:{loading:boolean;error:stri
 export default function CandidateSummary(){
   const session=useWorkspaceSession();
   const [revision,setRevision]=useState(0);
-  const interviews=useSummaryResource(loadInterviews,revision);
-  const applications=useSummaryResource(loadApplications,revision);
+  const interviews=useSummaryResource(loadInterviews,revision,"/candidate/interviews?view=upcoming&offset=0");
+  const applications=useSummaryResource(loadApplications,revision,"/candidate/applications?");
   const notifications=useSummaryResource(loadNotifications,revision);
-  const cvs=useSummaryResource(api.myCVs,revision);
-  const profile=useSummaryResource(api.myProfile,revision);
+  const cvs=useSummaryResource(api.myCVs,revision,"/candidate/cvs");
+  const profile=useSummaryResource(api.myProfile,revision,"/candidate/profile");
   const refreshing=[interviews,applications,notifications,cvs,profile].some(resource=>resource.loading);
-  const refresh=useCallback(()=>setRevision(value=>value+1),[]);
+  const refresh=useCallback(()=>{refreshReads();setRevision(value=>value+1);},[]);
   useEffect(()=>{const reload=()=>{if(!refreshing)refresh();};window.addEventListener(CANDIDATE_SUMMARY_REFRESH,reload);return()=>window.removeEventListener(CANDIDATE_SUMMARY_REFRESH,reload);},[refresh,refreshing]);
   const nextInterview=interviews.data?.items[0];
   const showInterview=interviews.loading||!!interviews.error||!!nextInterview;

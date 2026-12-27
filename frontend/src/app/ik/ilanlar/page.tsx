@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import {useEffect,useState} from "react";
-import {api} from "@/lib/api";
+import {api,apiSnapshot} from "@/lib/api";
 import type {Job,JobStatus} from "@/lib/types";
 import {JobHistory} from "@/components/JobHistory";
 import {JobFacts} from "@/components/JobFacts";
@@ -9,8 +9,8 @@ import "@/components/business-features.css";
 import "./jobs.css";
 const statuses:Record<JobStatus,string>={draft:"Taslak",published:"Yayında",closed:"Kapalı"};
 export default function JobsPage(){
- const [jobs,setJobs]=useState<Job[]>([]);const [filter,setFilter]=useState("all");const [history,setHistory]=useState<number|null>(null);const [error,setError]=useState("");const [loading,setLoading]=useState(true);const [revision,setRevision]=useState(0);
- useEffect(()=>{let active=true;api.recruiterJobs().then(rows=>{if(active){setJobs(rows);setError("");}}).catch((e:Error)=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[revision]);
+ const [jobs,setJobs]=useState<Job[]>(()=>apiSnapshot<Job[]>("/recruiter/jobs")??[]);const [filter,setFilter]=useState("all");const [history,setHistory]=useState<number|null>(null);const [error,setError]=useState("");const [loading,setLoading]=useState(()=>!apiSnapshot<Job[]>("/recruiter/jobs"));const [revision,setRevision]=useState(0);
+ useEffect(()=>{let active=true;api.recruiterJobs({fresh:revision>0}).then(rows=>{if(active){setJobs(rows);setError("");}}).catch((e:Error)=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[revision]);
  const visible=jobs.filter(job=>filter==="all"||job.status===filter);
  return <div className="job-workflow"><header className="job-page-header"><div><p className="eyebrow">İNSAN KAYNAKLARI · İLAN YÖNETİMİ</p><h1>İlanlar ve yayın süreci</h1><p>Pozisyonları yönetin, yayımlayın ve başvuru sürecini takip edin.</p></div><Link href="/ik/ilanlar/yeni" className="portal-button small">Yeni ilan oluştur <span aria-hidden>＋</span></Link></header>
  <div className="job-list-summary" aria-label="İlan özeti">{Object.entries(statuses).map(([status,label])=><div key={status}><span>{label}</span><strong>{loading?"…":error?"—":jobs.filter(job=>job.status===status).length}</strong></div>)}</div>

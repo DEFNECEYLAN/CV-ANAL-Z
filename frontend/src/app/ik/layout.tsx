@@ -7,11 +7,12 @@ import "@/components/workflow.css";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, ApiError, writeSession } from "@/lib/api";
 import {WorkspaceAccountMenu} from "@/components/WorkspaceAccountMenu";
 import { NotificationBadge } from "@/components/NotificationBadge";
 import type { Session } from "@/lib/types";
+import {SESSION_RECHECK,readOwnerNeedsCheck} from "@/lib/read-cache";
 
 const links = [
   { href: "/ik", label: "Pano" },
@@ -27,16 +28,19 @@ export default function RecruiterLayout({ children }: { children: React.ReactNod
   const [error,setError]=useState("");
   const [retry,setRetry]=useState(0);
   const [leaving,setLeaving]=useState(false);
+  useEffect(()=>{const recheck=(event:Event)=>{if((event as CustomEvent<{hide?:boolean}>).detail?.hide)setSession(null);setRetry(value=>value+1);};window.addEventListener(SESSION_RECHECK,recheck);return()=>window.removeEventListener(SESSION_RECHECK,recheck);},[]);
+  const checkedRetry=useRef(-1);
   useEffect(() => {
+    const forced=checkedRetry.current!==retry;checkedRetry.current=retry;
+    if(!forced&&!readOwnerNeedsCheck())return;
     let active=true;
     api.me().then(current => {
       if(!active)return;
-      if (current.role !== "recruiter") {router.replace("/aday"); return;}
-      writeSession(current);
-      setSession(current);setError("");
-    }).catch((e:Error) => {if(!active)return;if(e instanceof ApiError&&e.status===401)router.replace("/giris");else setError(e.message);});
+      if (current.role !== "recruiter") {setSession(null);router.replace("/aday"); return;}
+      setSession(previous=>previous?.email===current.email&&previous.role===current.role&&previous.name===current.name?previous:current);setError("");
+    }).catch((e:Error) => {if(!active)return;if(e instanceof ApiError&&e.status===401){setSession(null);router.replace("/giris");}else setError(e.message);});
     return()=>{active=false;};
-  }, [router,retry]);
+  }, [router,retry,pathname]);
   async function logout(){if(leaving)return;setLeaving(true);setError("");try{await api.logout();writeSession(null);router.replace("/giris");}catch(e){setError(e instanceof Error?e.message:"Oturum kapatılamadı. Yeniden deneyin.");}finally{setLeaving(false);}}
 
   if (!session) {

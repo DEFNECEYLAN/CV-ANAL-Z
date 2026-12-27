@@ -8,7 +8,7 @@ import {RecruiterProgressCards} from "@/components/RecruiterProgressCards";
 import {StageChangeDialog} from "@/components/StageChangeDialog";
 import {PositionIcon} from "@/components/PositionIcon";
 import {scoreTone} from "@/components/ScoreRing";
-import {api} from "@/lib/api";
+import {api,apiSnapshot,refreshReads} from "@/lib/api";
 import {rememberRecruiterScroll,restoreRecruiterScroll} from "@/lib/workspace-navigation";
 import {STAGES,type Application,type Stats} from "@/lib/types";
 import "./recruiter.css";
@@ -23,8 +23,8 @@ function StageSelect({row,onChange}:{row:Application;onChange:(id:number,stage:s
 export default function RecruiterWorkspace(){
   const searchParams=useSearchParams();const router=useRouter();
   const [moveTarget,setMoveTarget]=useState<{candidate:Application;stage:string}|null>(null);
-  const [stats,setStats]=useState<Stats|null>(null);
-  const [rows,setRows]=useState<Application[]>([]);
+  const [stats,setStats]=useState<Stats|null>(()=>apiSnapshot<Stats>("/stats")??null);
+  const [rows,setRows]=useState<Application[]>(()=>apiSnapshot<Application[]>("/applications")??[]);
   const [selectedIds,setSelectedIds]=useState<number[]>([]);
   const [jobFilter,setJobFilter]=useState("");
   const [stageFilter,setStageFilter]=useState("");
@@ -49,8 +49,8 @@ export default function RecruiterWorkspace(){
   },[searchParams]);
   const [error,setError]=useState("");
   const [statsError,setStatsError]=useState("");
-  const [loading,setLoading]=useState(true);
-  const [statsLoading,setStatsLoading]=useState(true);
+  const [loading,setLoading]=useState(()=>!apiSnapshot<Application[]>("/applications"));
+  const [statsLoading,setStatsLoading]=useState(()=>!apiSnapshot<Stats>("/stats"));
   const [revision,setRevision]=useState(0);
   useEffect(()=>{
     let active=true;
@@ -59,7 +59,7 @@ export default function RecruiterWorkspace(){
     return()=>{active=false;};
   },[revision]);
   useEffect(()=>{if(loading)return;const frame=requestAnimationFrame(restoreRecruiterScroll);return()=>cancelAnimationFrame(frame);},[loading]);
-  function refresh(){setLoading(true);setStatsLoading(true);setError("");setStatsError("");setRevision(value=>value+1);}
+  function refresh(){refreshReads();setLoading(true);setStatsLoading(true);setError("");setStatsError("");setRevision(value=>value+1);}
   function move(id:number,stage:string){const candidate=rows.find(row=>row.id===id);if(candidate&&candidate.stage!==stage&&candidate.stage!=="geri_cekildi"&&stage!=="geri_cekildi")setMoveTarget({candidate,stage});}
   function moved(updated:Application){setRows(current=>current.map(row=>row.id===updated.id?updated:row));setMoveTarget(null);api.stats("").then(setStats).catch((e:Error)=>setStatsError(e.message));}
   const selected=selectedIds.map(id=>rows.find(row=>row.id===id)).filter((row):row is Application=>Boolean(row));

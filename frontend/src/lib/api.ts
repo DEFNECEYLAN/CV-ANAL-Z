@@ -3,11 +3,15 @@ import type {AccountInfo} from "./types";
 import type { NotificationSummary, NotificationPage, NotificationKind, ApplicationWithdrawal, CandidateProfile, ProfileData, ApplicationProfile, ConversationMessage, MessagePage, Interview, InterviewInput, InterviewChange, InterviewPage, InterviewAgenda, InterviewHistory, CVDocument, CVLibrary, CVPreview, PrivateCVAnalysis, CandidateApplicationPage, CandidateApplicationDetail, JobInput, JobUpdate, JobHistoryPage, StageChangeInput, TimelinePage, ReviewPage, RecruiterReview, ReviewInput, CandidateComparison, Application, ExamPaper, Job, Session, Stats } from "./types";
 
 import {displayNames} from "./person-name";
+import {beginWrite,endWrite,cachedRead,confirmReadOwner,dropRead,forgetReadOwner,invalidateReads,readGeneration,readAuthGeneration,storeRead,watchReadCache} from "./read-cache";
 
 export const API = "/api";
 
 const SESSION_KEY = "irmap_session";
-const pendingReads=new Map<string,Promise<unknown>>();
+const pendingReads=new Map<string,{generation:number;promise:Promise<unknown>;fresh:boolean}>();
+type ReadOptions={fresh?:boolean};
+export function refreshReads(){pendingReads.clear();invalidateReads();}
+export function apiSnapshot<T>(path:string):T|undefined{return cachedRead<T>(path,true);}
 
 export function readSession(): Session | null {
   if (typeof window === "undefined") return null;
@@ -22,7 +26,7 @@ export function readSession(): Session | null {
 
 export function writeSession(session: Session | null) {
   const previous=readSession();
-  if(!session||previous?.email!==session.email||previous?.role!==session.role)pendingReads.clear();
+  if(!session||previous?.email!==session.email||previous?.role!==session.role){pendingReads.clear();forgetReadOwner();}
   if (!session) {sessionStorage.removeItem(SESSION_KEY);sessionStorage.removeItem("cvdojo:ik-list");sessionStorage.removeItem("cvdojo:ik-list-scroll");}
   else sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
 }
@@ -32,6 +36,7 @@ export class ApiError extends Error {
 }
 
 async function performRequest<T>(path: string, init?: RequestInit, token?: string): Promise<T> {
+  const started=readAuthGeneration();
   const headers = new Headers(init?.headers);
   void token;
   headers.set("X-CVDoJo-Request", "1");
@@ -45,6 +50,7 @@ async function performRequest<T>(path: string, init?: RequestInit, token?: strin
     throw new Error("İşlem şu anda tamamlanamıyor. Lütfen daha sonra tekrar deneyin.");
   }
   if (!response.ok) {
+    if(response.status===401||response.status===403){pendingReads.clear();forgetReadOwner();}
     let detail = "İstek tamamlanamadı";
     try {
       const data = await response.json();
@@ -55,17 +61,33 @@ async function performRequest<T>(path: string, init?: RequestInit, token?: strin
     }
     throw new ApiError(detail,response.status);
   }
-  return displayNames(await response.json()) as T;
+  const value=displayNames(await response.json());
+  if(path==="/auth/me"){
+    if(started!==readAuthGeneration())throw new ApiError("Oturum değişti. Yeniden deneyin.",401);
+    confirmReadOwner(value as Session);
+  }
+  return value as T;
 }
 
-// Reuse only a browser request that is still in flight. Results are never cached.
-function request<T>(path:string,init?:RequestInit,token?:string):Promise<T>{
-  if(init&&!["GET","HEAD"].includes((init.method||"GET").toUpperCase()))pendingReads.clear();
-  if(typeof window==="undefined"||init)return performRequest<T>(path,init,token);
+// Only allowlisted lists use a short-lived, verified-session browser cache.
+function request<T>(path:string,init?:RequestInit,token?:string,fresh=false):Promise<T>{
+  if(typeof window==="undefined")return performRequest<T>(path,init,token);
+  watchReadCache();
+  if(init&&!["GET","HEAD"].includes((init.method||"GET").toUpperCase())){
+    pendingReads.clear();beginWrite();
+    const sessionChanged=["/auth/login","/auth/register","/auth/logout","/account/password","/auth/password/reset"].includes(path);
+    if(sessionChanged)forgetReadOwner();
+    return performRequest<T>(path,init,token).finally(()=>{pendingReads.clear();endWrite(sessionChanged);});
+  }
+  if(init)return performRequest<T>(path,init,token);
+  if(fresh){dropRead(path);if(!pendingReads.get(path)?.fresh)pendingReads.delete(path);}
+  const cached=cachedRead<T>(path);
+  if(cached!==undefined)return Promise.resolve(cached);
   const existing=pendingReads.get(path);
-  if(existing)return existing as Promise<T>;
-  const promise=performRequest<T>(path,init,token).finally(()=>{if(pendingReads.get(path)===promise)pendingReads.delete(path);});
-  pendingReads.set(path,promise);
+  if(existing?.generation===readGeneration())return existing.promise as Promise<T>;
+  const started=readGeneration();
+  const promise=performRequest<T>(path,init,token).then(value=>{if(pendingReads.get(path)?.promise===promise)storeRead(path,value,started);return value;}).finally(()=>{if(pendingReads.get(path)?.promise===promise)pendingReads.delete(path);});
+  pendingReads.set(path,{generation:started,promise,fresh});
   return promise;
 }
 
@@ -84,7 +106,7 @@ export const api = {
   readAllNotifications: (through_id:number) => request<NotificationSummary&{through_id:number;read_at:string}>("/notifications/read",{method:"POST",body:JSON.stringify({through_id})}),
   withdrawal: (id:number) => request<{withdrawal:ApplicationWithdrawal|null}>(`/applications/${id}/withdrawal`),
   withdrawApplication: (id:number,body:{request_id:string;expected_stage:string;reason:string}) => request<ApplicationWithdrawal>(`/candidate/applications/${id}/withdraw`,{method:"POST",body:JSON.stringify(body)}),
-  myProfile: () => request<CandidateProfile>("/candidate/profile"),
+  myProfile: (options?:ReadOptions) => request<CandidateProfile>("/candidate/profile",undefined,undefined,options?.fresh),
   saveProfile: (body:ProfileData&{expected_version:number;request_id:string}) => request<CandidateProfile>("/candidate/profile",{method:"PUT",body:JSON.stringify(body)}),
   applicationProfile: (id:number) => request<ApplicationProfile>(`/applications/${id}/profile`),
   messages: (id:number,options:{before?:number;after?:number;tracked?:number[]}={}) => {const params=new URLSearchParams();if(options.before)params.set("before_id",String(options.before));if(options.after!==undefined)params.set("after_id",String(options.after));for(const value of options.tracked||[])params.append("tracked_ids",String(value));return request<MessagePage>(`/applications/${id}/messages?${params}`);},
@@ -105,19 +127,19 @@ export const api = {
   register: (name: string, email: string, password: string) => request<Session>("/auth/register", {method: "POST", body: JSON.stringify({name, email, password})}),
   login: (email: string, password: string) =>
     request<Session>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
-  jobs: () => request<Job[]>("/jobs"),
-  recruiterJobs: () => request<Job[]>("/recruiter/jobs"),
+  jobs: (options?:ReadOptions) => request<Job[]>("/jobs",undefined,undefined,options?.fresh),
+  recruiterJobs: (options?:ReadOptions) => request<Job[]>("/recruiter/jobs",undefined,undefined,options?.fresh),
   jobHistory: (id: number, before?: number) => request<JobHistoryPage>(`/jobs/${id}/history${before ? `?before_id=${before}` : ""}`),
   updateJob: (id: number, body: JobUpdate) => request<Job>(`/jobs/${id}`,{method:"PATCH",body:JSON.stringify(body)}),
   createJob: (token: string, body: JobInput) =>
     request<Job>("/jobs", { method: "POST", body: JSON.stringify(body) }, token),
-  myCVs: () => request<CVLibrary>("/candidate/cvs"),
+  myCVs: (options?:ReadOptions) => request<CVLibrary>("/candidate/cvs",undefined,undefined,options?.fresh),
   uploadCV: (body:FormData) => request<{document:CVDocument;already_exists:boolean}>("/candidate/cvs",{method:"POST",body}),
   previewCV: (id:number) => request<CVPreview>(`/candidate/cvs/${id}`),
   renameCV: (id:number,title:string) => request<CVDocument>(`/candidate/cvs/${id}`,{method:"PATCH",body:JSON.stringify({title})}),
   deleteCV: (id:number) => request<{ok:boolean}>(`/candidate/cvs/${id}`,{method:"DELETE"}),
   analyzeCV: (id:number,job_id:number,job_version:number) => request<PrivateCVAnalysis>(`/candidate/cvs/${id}/analyze`,{method:"POST",body:JSON.stringify({job_id,job_version})}),
-  myApplications: (stage?: string,before?: number) => {const params=new URLSearchParams();if(stage)params.set("stage",stage);if(before)params.set("before_id",String(before));return request<CandidateApplicationPage>(`/candidate/applications?${params}`);},
+  myApplications: (stage?: string,before?: number,options?:ReadOptions) => {const params=new URLSearchParams();if(stage)params.set("stage",stage);if(before)params.set("before_id",String(before));return request<CandidateApplicationPage>(`/candidate/applications?${params}`,undefined,undefined,options?.fresh);},
   myApplication: (id:number) => request<CandidateApplicationDetail>(`/candidate/applications/${id}`),
   applications: (token: string) => request<Application[]>("/applications", undefined, token),
   reviews: (id: number, before?: number) => request<ReviewPage>(`/applications/${id}/reviews${before ? `?before_id=${before}` : ""}`),

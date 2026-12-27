@@ -2,7 +2,7 @@
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {useEffect,useRef,useState} from "react";
-import {api,ApiError} from "@/lib/api";
+import {api,ApiError,apiSnapshot} from "@/lib/api";
 import type {CandidateApplicationPage} from "@/lib/types";
 import {candidateStages,candidateStage,candidateStageHint,candidateDate} from "@/lib/candidate-status";
 import {ApplicationProgress} from "@/components/ApplicationProgress";
@@ -13,13 +13,13 @@ export default function MyApplications(){
  const [filter,setFilter]=useState("");
  const [revision,setRevision]=useState(0);
  const key=`${revision}:${filter}`;
- const [result,setResult]=useState<{key:string;filter:string;page:CandidateApplicationPage}|null>(null);
- const [settled,setSettled]=useState<{key:string;error:string}|null>(null);
+ const [result,setResult]=useState<{key:string;filter:string;page:CandidateApplicationPage}|null>(()=>{const page=apiSnapshot<CandidateApplicationPage>("/candidate/applications?");return page?{key,filter,page}:null;});
+ const [settled,setSettled]=useState<{key:string;error:string}|null>(()=>apiSnapshot<CandidateApplicationPage>("/candidate/applications?")?{key,error:""}:null);
  const [pagination,setPagination]=useState<{key:string;pending:boolean;error:string}|null>(null);
  const moreLocks=useRef(new Set<string>());
  useEffect(()=>{
   let active=true;
-  api.myApplications(filter).then(page=>{
+  api.myApplications(filter,undefined,{fresh:revision>0}).then(page=>{
    if(active){setResult({key,filter,page});setSettled({key,error:""});}
   }).catch((e:Error)=>{
    if(!active)return;
@@ -27,7 +27,7 @@ export default function MyApplications(){
    else setSettled({key,error:e.message});
   });
   return()=>{active=false;};
- },[filter,key,router]);
+ },[filter,key,revision,router]);
  const loading=settled?.key!==key;
  const error=settled?.key===key?settled.error:"";
  const current=result?.filter===filter?result.page:null;

@@ -14,7 +14,7 @@ import { Suspense, FormEvent, useEffect, useRef, useState } from "react";
 import { JobBasisNotice } from "@/components/JobBasisNotice";
 import { AnalysisExplanation } from "@/components/AnalysisExplanation";
 import { ScoreRing } from "@/components/ScoreRing";
-import { api } from "@/lib/api";
+import { api,apiSnapshot } from "@/lib/api";
 import type { CVDocument, Application, Job, PrivateCVAnalysis } from "@/lib/types";
 
 export default function CandidatePage(){return <Suspense fallback={<p role="status">Pozisyonlar yükleniyor…</p>}><CandidateWorkspace/></Suspense>;}
@@ -23,8 +23,8 @@ function CandidateWorkspace() {
   const session=useWorkspaceSession();
   const params=useSearchParams();const requestedJob=params.get("job");
   const [coverLetter,setCoverLetter]=useState("");
-  const [jobs, setJobs] = useState<Job[]>([]);
-  const [jobsLoading,setJobsLoading]=useState(true);
+  const [jobs, setJobs] = useState<Job[]>(()=>apiSnapshot<Job[]>("/jobs")??[]);
+  const [jobsLoading,setJobsLoading]=useState(()=>!apiSnapshot<Job[]>("/jobs"));
   const [jobsError,setJobsError]=useState("");
   const [query,setQuery]=useState("");
   const [department,setDepartment]=useState("");
@@ -87,7 +87,7 @@ function CandidateWorkspace() {
   function clearFilters(){setQuery("");setDepartment("");setLevel("");}
   async function refreshJobs(){
     setJobsLoading(true);setJobsError("");
-    try{const rows=await api.jobs();setJobs(rows);setSelected(null);setResult(null);setAnalysis(null);setStep(1);setError("");clearFilters();}
+    try{const rows=await api.jobs({fresh:true});setJobs(rows);setSelected(null);setResult(null);setAnalysis(null);setStep(1);setError("");clearFilters();}
     catch(err){setJobsError(err instanceof Error?err.message:"İlanlar alınamadı.");}
     finally{setJobsLoading(false);}
   }
