@@ -100,7 +100,7 @@ export const api = {
   requestVerification:()=>request<{message:string}>("/account/email/verify-request",{method:"POST",body:"{}"}),
   verifyEmail:(token:string)=>request<{ok:boolean}>("/auth/email/verify",{method:"POST",body:JSON.stringify({token})}),
   resetPassword:(token:string,new_password:string)=>request<{ok:boolean}>("/auth/password/reset",{method:"POST",body:JSON.stringify({token,new_password})}),
-  notifications: (view:"all"|"unread"="all",kind:NotificationKind|"all"="all",before?:number) => request<NotificationPage>(`/notifications?view=${view}&kind=${kind}${before?`&before_id=${before}`:""}`),
+  notifications: (view:"all"|"unread"="all",kind:NotificationKind|"all"="all",before?:number,limit?:number) => request<NotificationPage>(`/notifications?view=${view}&kind=${kind}${before?`&before_id=${before}`:""}${limit?`&limit=${limit}`:""}`),
   notificationSummary: () => request<NotificationSummary>("/notifications/unread-count"),
   readNotification: (id:number) => request<NotificationSummary&{id:number;read_at:string}>(`/notifications/${id}/read`,{method:"PUT"}),
   readAllNotifications: (through_id:number) => request<NotificationSummary&{through_id:number;read_at:string}>("/notifications/read",{method:"POST",body:JSON.stringify({through_id})}),

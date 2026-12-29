@@ -13,7 +13,7 @@
 .notification-center .notification-result-count{font-size:12px;color:var(--muted);margin:18px 0 12px;line-height:1.8;}
 .notification-center .notification-list{display:grid;gap:14px;}
 .notification-center .notification-list>li{border:0;}
-.notification-center .notification-list article{display:grid;grid-template-columns:42px minmax(0,1fr);gap:18px;padding:24px;border:1px solid var(--line);border-left:3px solid var(--line);border-radius:4px;background:var(--card);}
+.notification-center .notification-list article{display:grid;grid-template-columns:42px minmax(0,1fr);gap:18px;padding:24px;border:1px solid var(--line);border-left:3px solid var(--line);border-radius:4px;background:var(--card);scroll-margin-top:24px;}
 .notification-center .notification-list article[data-read="false"]{border-left-color:var(--accent);background:var(--card);}
 .notification-center .notification-list article[data-read="true"]{background:var(--paper);}
 .notification-type-icon{width:40px;height:40px;display:grid;place-items:center;background:var(--accent-tint);color:var(--accent);border-radius:3px;}
