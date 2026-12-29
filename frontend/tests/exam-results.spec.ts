@@ -30,3 +30,16 @@ test("unknown legacy indexes do not fabricate an answer or expose a raw index",a
  await page.route('**/api/exams/17',route=>route.fulfill({json:{...paper,status:'submitted',score:0,questions:[{...questions[0],body:'99',awarded:0,feedback:'Kayıt bilgisi.'}]}}));
  await page.goto('/sinav/17');await expect(page.getByRole('article').locator('pre')).toHaveText('Seçenek bilgisi bulunamadı.');
 });
+
+test("long position names and answers fit narrow screens before, during and after an exam",async({page})=>{
+ let status="ready";
+ await page.route('**/api/exams/17',route=>route.fulfill({json:{...paper,status,job_title:"Akış Doğrulama abcdef0123456789abcdef0123",score:75,questions:questions.map((q,i)=>({...q,body:i===0?'0':'Yanıt'.repeat(60),awarded:20,feedback:'Kaydedildi.'}))}}));
+ for(const state of ["ready","started","submitted"]){
+  status=state;
+  for(const width of [320,390]){
+   await page.setViewportSize({width,height:844});await page.goto('/sinav/17');
+   await expect(page.getByRole('heading',{name:state==='submitted'?'Sınav sonucu':'Sınav',exact:true})).toBeVisible();
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }
+ }
+});

@@ -107,12 +107,12 @@ export default function ExamPage() {
   if (!paper) return <p className="p-8 text-sm text-muted">Sınav yükleniyor…</p>;
 
   return (
-    <div className="mx-auto min-h-screen max-w-3xl px-6 py-8">
+    <div className="mx-auto min-h-screen max-w-3xl px-6 py-8 [overflow-wrap:anywhere]">
       <Link href={paper.application_id?`/aday/basvurular/${paper.application_id}#degerlendirme`:"/aday/basvurular"} className="text-sm text-muted">
         {paper.application_id?"← Başvuruma dön":"← Başvurularıma dön"}
       </Link>
       <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
-        <div>
+        <div className="min-w-0 max-w-full">
           <p className="text-sm text-muted">
             {paper.candidate} · {title} · {paper.level}
           </p>
