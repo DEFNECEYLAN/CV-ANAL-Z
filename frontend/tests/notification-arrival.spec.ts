@@ -5,7 +5,7 @@ const date="2026-12-01T10:00:00Z";
 const notification=(id:number,unread=false)=>({id,kind:"message",title:`Bildirim ${id}`,body:"Başvurunuz hakkında güncel bilgiyi inceleyebilirsiniz.",created_at:date,read_at:unread?null:date,href:"/aday/basvurular/20#mesajlar"});
 const rows=()=>Array.from({length:18},(_,index)=>notification(100-index,index===4));
 
-async function fixture(page:Page,role="candidate",options:{allRead?:boolean;empty?:boolean;older?:boolean;delay?:Promise<void>;failOlder?:boolean}={}){
+async function fixture(page:Page,role="candidate",options:{allRead?:boolean;empty?:boolean;older?:boolean;delay?:Promise<void>;failOlder?:boolean;single?:boolean}={}){
  const data=dataFor(role);let reads=0,olderReads=0,writes=0;
  await page.route("**/api/**",async route=>{
   const url=new URL(route.request().url()),path=url.pathname.replace(/^\/api/,"");
@@ -19,7 +19,7 @@ async function fixture(page:Page,role="candidate",options:{allRead?:boolean;empt
     return route.fulfill({json:{items:[notification(80,true),notification(79)],unread_count:1,latest_id:100,next_cursor:null}});
    }
    if(options.delay)await options.delay;
-   const items=options.empty?[]:options.older?Array.from({length:20},(_,i)=>notification(100-i)):rows().map(item=>({...item,...(options.allRead?{read_at:date}:{})}));
+   const items=options.single?[notification(100,true)]:options.empty?[]:options.older?Array.from({length:20},(_,i)=>notification(100-i)):rows().map(item=>({...item,...(options.allRead?{read_at:date}:{})}));
    return route.fulfill({json:{items,unread_count:options.empty||options.allRead?0:1,latest_id:items.length?100:0,next_cursor:options.older?81:null}});
   }
   return route.fulfill({json:(data as Record<string,unknown>)[path]??{}});
@@ -40,7 +40,7 @@ for(const role of ["candidate","recruiter"]){
    await expect(page).toHaveURL(new RegExp(prefix+"/bildirimler$"));
    const unread=page.locator('[data-notification-id="96"]');
    await expect(unread).toBeFocused();
-   await expect.poll(()=>unread.evaluate(element=>Math.abs(element.getBoundingClientRect().top-24))).toBeLessThan(3);
+   await expect.poll(()=>unread.evaluate(element=>Math.abs(element.getBoundingClientRect().top+element.getBoundingClientRect().height/2-innerHeight/2))).toBeLessThan(3);
    await expect(unread).toHaveAttribute("data-read","false");
    await expect(page.getByLabel("Okunma durumu",{exact:true})).toHaveValue("all");
    expect(counters.writes()).toBe(0);
@@ -92,3 +92,15 @@ test("older-page failure retains the loaded inbox and offers a working retry",as
  await expect(page.locator(".notification-list article")).toHaveCount(22);
  expect(counters.olderReads()).toBe(2);expect(counters.writes()).toBe(0);
 });
+
+for(const role of ["candidate","recruiter"]){
+ test(`${role} centers a sole unread notification even at the end of a short inbox`,async({page})=>{
+  const counters=await fixture(page,role,{single:true});
+  for(const width of [1440,390]){
+   await page.setViewportSize({width,height:1000});await page.goto(role==="candidate"?"/aday/bildirimler":"/ik/bildirimler");
+   const unread=page.locator('[data-notification-id="100"]');await expect(unread).toBeFocused();
+   await expect.poll(()=>unread.evaluate(element=>{const box=element.getBoundingClientRect();return Math.abs(box.top+box.height/2-innerHeight/2);})).toBeLessThan(3);
+   expect(counters.writes()).toBe(0);
+  }
+ });
+}
