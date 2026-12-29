@@ -43,6 +43,7 @@ test("a recruiter assessment heading aligns after its panel is revealed",async({
  await page.goto("/ik/aday/20#degerlendirme");await aligned(page,"degerlendirme");
  await expect(page.locator("#degerlendirme")).toHaveAttribute("open","");
  await expect(page.locator("#degerlendirme summary")).toHaveText("Mesleki değerlendirme ve sınav");
+ await expect(page.locator("#degerlendirme summary")).not.toHaveAttribute("tabindex","-1");
 });
 
 test("late content above the target keeps the heading aligned without fighting user scrolling",async({page})=>{

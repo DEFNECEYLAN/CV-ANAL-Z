@@ -44,7 +44,7 @@ export function NotificationAnchor(){
     }
     if(Math.abs(window.scrollY-top)>1)window.scrollTo({top,left:0,behavior:"instant"});
     if(focused!==heading){
-     if(!heading.hasAttribute("tabindex")){heading.tabIndex=-1;addedTabIndexes.add(heading);}
+     if(heading.tabIndex<0&&!heading.hasAttribute("tabindex")){heading.tabIndex=-1;addedTabIndexes.add(heading);}
      heading.focus({preventScroll:true});focused=heading;
     }
    });
