@@ -17,6 +17,7 @@
 .application-section-links a {display:inline-flex;align-items:center;min-height:40px;text-decoration:underline;text-underline-offset:4px;}
 .candidate-application-detail :is(#basvuru-durumu,#mesajlar,#mulakatlar,#kayitli-analiz) {scroll-margin-top:24px;}
 .candidate-application-detail>.application-withdrawal {margin-top:28px;}
+.candidate-application-detail .candidate-page-heading h1 {overflow-wrap:anywhere;}
 @media(max-width:700px){
  .applications-reviewed .candidate-list-toolbar select{min-width:0;font-size:16px;}
  .applications-reviewed .candidate-list-toolbar{gap:14px;}

@@ -13,6 +13,16 @@ async function touchable(target:Locator){
 }
 async function fits(page:Page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
 
+test("an application with a long unbroken job title fits small phone screens",async({page})=>{
+ const data:Record<string,unknown>=dataFor("candidate");
+ data["/candidate/applications/20"]={...(data["/candidate/applications/20"] as object),job_title:"Akış Doğrulama abcdef0123456789abcdef0123"};
+ await page.route("**/api/**",route=>route.fulfill({json:data[new URL(route.request().url()).pathname.replace(/^\/api/,"")]??{}}));
+ for(const width of [320,390]){
+  await page.setViewportSize({width,height:844});await page.goto("/aday/basvurular/20");
+  await expect(page.locator(".candidate-page-heading h1")).toContainText("abcdef0123456789");await fits(page);
+ }
+});
+
 for(const width of [320,390,768]){
  test(`candidate profile removal controls are touchable and work at ${width}px`,async({page})=>{
   await setup(page,"candidate",width);await page.goto("/aday/profil");
