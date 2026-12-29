@@ -73,14 +73,14 @@ test("section links reach the requested interview and back navigation opens the 
   await atTop(page);
   await page.goto("/aday/basvurular/20#mulakatlar");
   await expect(page.locator("#mulakatlar")).toBeVisible();
-  await expect.poll(()=>page.locator("#mulakatlar").evaluate(element=>Math.abs(element.getBoundingClientRect().top-24))).toBeLessThan(60);
+  await expect.poll(()=>page.locator("#mulakatlar h2").first().evaluate(element=>Math.abs(element.getBoundingClientRect().top-24))).toBeLessThan(60);
 });
 
 test("section alignment stops when the user starts scrolling",async({page})=>{
   await fixture(page);
   await page.goto("/aday/basvurular/20#mulakatlar");
   await expect(page.getByRole("heading",{name:"Backend ve Kurumsal Entegrasyonlar Teknik Görüşmesi",exact:true})).toBeVisible();
-  await expect.poll(()=>page.locator("#mulakatlar").evaluate(element=>Math.abs(element.getBoundingClientRect().top-24))).toBeLessThan(60);
+  await expect.poll(()=>page.locator("#mulakatlar h2").first().evaluate(element=>Math.abs(element.getBoundingClientRect().top-24))).toBeLessThan(60);
   await page.mouse.wheel(0,-100000);await atTop(page);
   await page.evaluate(async()=>{
     const note=document.createElement("p");note.textContent="Sonradan yüklenen içerik";

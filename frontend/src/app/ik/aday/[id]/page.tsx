@@ -33,7 +33,7 @@ export default function CandidateDetailPage() {
   const returnTo=useRecruiterReturnPath();
   const [retry,setRetry]=useState(0);
   const [panel,setPanel]=useState<"overview"|"decision"|"communication">("overview");
-  useEffect(()=>{function section(){const hash=window.location.hash;setPanel(hash==="#mulakatlar"||hash==="#basvuru-durumu"?"decision":hash==="#mesajlar"||hash==="#geri-cekme"?"communication":"overview");}section();window.addEventListener("hashchange",section);return()=>window.removeEventListener("hashchange",section);},[]);
+  useEffect(()=>{function section(){const hash=window.location.hash;setPanel(hash==="#mulakatlar"||hash==="#basvuru-durumu"||hash==="#degerlendirme"?"decision":hash==="#mesajlar"||hash==="#geri-cekme"?"communication":"overview");}section();window.addEventListener("hashchange",section);return()=>window.removeEventListener("hashchange",section);},[]);
   function selectPanel(value:"overview"|"decision"|"communication"){
     setPanel(value);
     window.history.replaceState(window.history.state,"",window.location.pathname+window.location.search+(value==="decision"?"#basvuru-durumu":value==="communication"?"#mesajlar":""));
@@ -150,7 +150,7 @@ export default function CandidateDetailPage() {
 <details className="flow-secondary"><summary>Analiz dayanakları, yetkinlik açığı ve CV metni</summary>
       {item.explanation && <AnalysisExplanation report={item.explanation} />}
 
-      <article id="degerlendirme" className="mt-4 rounded-[5px] border border-line bg-card p-5">
+      <article id="yetkinlik-acigi" className="mt-4 rounded-[5px] border border-line bg-card p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="text-lg">Yetkinlik açığı</h2>
@@ -219,7 +219,7 @@ export default function CandidateDetailPage() {
           </select>
         </label>
       <ApplicationInterviews key={`interviews-${item.id}`} applicationId={item.id} manage readOnly={item.stage==="geri_cekildi"}/>
-      <RecruiterReviews key={item.id} applicationId={item.id} onSaved={()=>setHistoryRevision(value=>value+1)} /><details className="flow-secondary"><summary>Mesleki değerlendirme ve sınav</summary>          <div className="flex flex-col gap-2">
+      <RecruiterReviews key={item.id} applicationId={item.id} onSaved={()=>setHistoryRevision(value=>value+1)} /><details id="degerlendirme" className="flow-secondary"><summary>Mesleki değerlendirme ve sınav</summary>          <div className="flex flex-col gap-2">
             <button
               type="button"
               onClick={() => createExam().catch((err: Error) => setError(err.message))}
