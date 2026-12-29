@@ -28,7 +28,7 @@ async function fixture(page:Page,role="candidate",options:{allRead?:boolean;empt
 }
 
 for(const role of ["candidate","recruiter"]){
- test(`${role} notification entry aligns the first unread card on desktop and mobile without reading it`,async({page})=>{
+ test(`${role} notification entry starts at the page heading on desktop and mobile without reading messages`,async({page})=>{
   const counters=await fixture(page,role);
   const prefix=role==="candidate"?"/aday":"/ik";
   for(const width of [1440,390]){
@@ -39,8 +39,9 @@ for(const role of ["candidate","recruiter"]){
    await page.locator(".notification-badge").evaluate((element:HTMLAnchorElement)=>element.click());
    await expect(page).toHaveURL(new RegExp(prefix+"/bildirimler$"));
    const unread=page.locator('[data-notification-id="96"]');
-   await expect(unread).toBeFocused();
-   await expect.poll(()=>unread.evaluate(element=>Math.abs(element.getBoundingClientRect().top+element.getBoundingClientRect().height/2-innerHeight/2))).toBeLessThan(3);
+   await expect(unread).not.toBeFocused();
+   await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeLessThan(2);
+   await expect(page.getByRole("heading",{name:"Bildirim merkezi",exact:true})).toBeInViewport();
    await expect(unread).toHaveAttribute("data-read","false");
    await expect(page.getByLabel("Okunma durumu",{exact:true})).toHaveValue("all");
    expect(counters.writes()).toBe(0);
@@ -48,9 +49,11 @@ for(const role of ["candidate","recruiter"]){
  });
 }
 
-test("an unread card on an older page is reached while retaining newest-first history",async({page})=>{
+test("older notifications load only on request while retaining newest-first history",async({page})=>{
  const counters=await fixture(page,"candidate",{older:true});await page.goto("/aday/bildirimler");
- const unread=page.locator('[data-notification-id="80"]');await expect(unread).toBeFocused();
+ await expect(page.locator(".notification-list article")).toHaveCount(20);
+ expect(counters.olderReads()).toBe(0);await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeLessThan(2);
+ await page.getByRole("button",{name:"Daha eski bildirimleri yükle",exact:true}).click();
  await expect(page.locator(".notification-list article")).toHaveCount(22);
  await expect(page.locator(".notification-list article").first()).toHaveAttribute("data-notification-id","100");
  expect(counters.reads()).toBe(2);expect(counters.olderReads()).toBe(1);expect(counters.writes()).toBe(0);
@@ -67,7 +70,7 @@ for(const empty of [false,true]){
 
 test("manual refresh does not pull the reader back to an unread card",async({page})=>{
  const counters=await fixture(page);await page.goto("/aday/bildirimler");
- await expect(page.locator('[data-notification-id="96"]')).toBeFocused();
+ await expect(page.locator('[data-notification-id="96"]')).toBeVisible();
  await page.mouse.wheel(0,100000);await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeGreaterThan(1500);
  const position=await page.evaluate(()=>window.scrollY);
  await page.getByRole("button",{name:"Listeyi yenile",exact:true}).evaluate((element:HTMLButtonElement)=>element.click());
@@ -75,7 +78,7 @@ test("manual refresh does not pull the reader back to an unread card",async({pag
  expect(await page.evaluate(()=>window.scrollY)).toBeGreaterThan(position-100);expect(counters.writes()).toBe(0);
 });
 
-test("scrolling while the inbox loads cancels the initial automatic jump",async({page})=>{
+test("delayed notification loading keeps the page at the top",async({page})=>{
  let release!:()=>void;const delay=new Promise<void>(resolve=>{release=resolve;});
  await fixture(page,"candidate",{delay});await page.goto("/aday/bildirimler");
  await expect(page.locator(".notification-center")).toBeVisible();
@@ -88,18 +91,20 @@ test("scrolling while the inbox loads cancels the initial automatic jump",async(
 test("older-page failure retains the loaded inbox and offers a working retry",async({page})=>{
  const counters=await fixture(page,"candidate",{older:true,failOlder:true});await page.goto("/aday/bildirimler");
  await expect(page.locator(".notification-list article")).toHaveCount(20);
+ await page.getByRole("button",{name:"Daha eski bildirimleri yükle",exact:true}).click();
  await page.getByRole("button",{name:"Eski bildirimleri yeniden yükle",exact:true}).click();
  await expect(page.locator(".notification-list article")).toHaveCount(22);
  expect(counters.olderReads()).toBe(2);expect(counters.writes()).toBe(0);
 });
 
 for(const role of ["candidate","recruiter"]){
- test(`${role} centers a sole unread notification even at the end of a short inbox`,async({page})=>{
+ test(`${role} opens a short inbox at its heading even when it contains an unread notification`,async({page})=>{
   const counters=await fixture(page,role,{single:true});
   for(const width of [1440,390]){
    await page.setViewportSize({width,height:1000});await page.goto(role==="candidate"?"/aday/bildirimler":"/ik/bildirimler");
-   const unread=page.locator('[data-notification-id="100"]');await expect(unread).toBeFocused();
-   await expect.poll(()=>unread.evaluate(element=>{const box=element.getBoundingClientRect();return Math.abs(box.top+box.height/2-innerHeight/2);})).toBeLessThan(3);
+   const unread=page.locator('[data-notification-id="100"]');await expect(unread).toBeVisible();await expect(unread).not.toBeFocused();
+   await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeLessThan(2);
+   await expect(page.getByRole("heading",{name:"Bildirim merkezi",exact:true})).toBeInViewport();
    expect(counters.writes()).toBe(0);
   }
  });
