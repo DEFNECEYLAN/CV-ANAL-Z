@@ -77,3 +77,15 @@ test("mobile form starts near the top and neither mode overflows", async ({page}
     }
   }
 });
+
+test("switching between login and registration resets to the page top without focus scrolling",async({page})=>{
+  for(const width of [320,390,768,1440]){
+    await page.setViewportSize({width,height:800});await page.goto("/giris");
+    await page.getByRole("button",{name:"Aday hesabı oluşturun",exact:true}).click();
+    await expect(page.getByLabel("Ad soyad",{exact:true})).toBeFocused();
+    await expect.poll(()=>page.evaluate(()=>scrollY)).toBeLessThan(2);
+    await page.getByRole("button",{name:"Giriş yapın",exact:true}).click();
+    await expect(page.getByLabel("E-posta adresi",{exact:true})).toBeFocused();
+    await expect.poll(()=>page.evaluate(()=>scrollY)).toBeLessThan(2);
+  }
+});

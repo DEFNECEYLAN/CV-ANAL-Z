@@ -75,7 +75,10 @@ export default function LoginPage() {
     setErrors({});
     setPassword("");
     setVisible(false);
-    requestAnimationFrame(() => (register ? emailRef : nameRef).current?.focus());
+    requestAnimationFrame(() => {
+      window.scrollTo({top:0,left:0,behavior:"instant"});
+      (register ? emailRef : nameRef).current?.focus({preventScroll:true});
+    });
   }
 
   return <main id="main-content" className="auth-layout auth-entry">
