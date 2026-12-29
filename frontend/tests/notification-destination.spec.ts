@@ -16,7 +16,11 @@ async function fixture(page:Page,role:string,hash:string){
 const heading=(page:Page,id:string)=>page.locator(`#${id}`).locator("h1,h2,h3,summary").first();
 async function aligned(page:Page,id:string){
  await expect(heading(page,id)).toBeVisible();
- await expect.poll(()=>heading(page,id).evaluate(element=>Math.abs(element.getBoundingClientRect().top-24))).toBeLessThan(4);
+ await expect.poll(()=>heading(page,id).evaluate(element=>{
+  const pinned=Array.from(document.querySelectorAll(".candidate-header,.recruiter-header")).filter(header=>["fixed","sticky"].includes(getComputedStyle(header).position));
+  const visibleBottom=Math.max(0,...pinned.map(header=>header.getBoundingClientRect().bottom));
+  return Math.abs(element.getBoundingClientRect().top-visibleBottom-24);
+ })).toBeLessThan(4);
 }
 
 for(const role of ["candidate","recruiter"]){

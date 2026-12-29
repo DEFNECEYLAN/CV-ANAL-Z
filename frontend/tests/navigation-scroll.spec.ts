@@ -18,6 +18,10 @@ async function bottom(page:Page){
   await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeGreaterThan(300);
 }
 async function atTop(page:Page){await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBeLessThan(2);}
+async function sectionDistance(page:Page){return page.locator("#mulakatlar h2").first().evaluate(element=>{
+ const pinned=Array.from(document.querySelectorAll(".candidate-header,.recruiter-header")).filter(header=>["fixed","sticky"].includes(getComputedStyle(header).position));
+ return Math.abs(element.getBoundingClientRect().top-Math.max(0,...pinned.map(header=>header.getBoundingClientRect().bottom))-24);
+});}
 // Invoke the real Link handler without Playwright scrolling the source link into view first.
 async function follow(link:Locator){await link.evaluate((element:HTMLAnchorElement)=>element.click());}
 
@@ -73,14 +77,14 @@ test("section links reach the requested interview and back navigation opens the 
   await atTop(page);
   await page.goto("/aday/basvurular/20#mulakatlar");
   await expect(page.locator("#mulakatlar")).toBeVisible();
-  await expect.poll(()=>page.locator("#mulakatlar h2").first().evaluate(element=>Math.abs(element.getBoundingClientRect().top-24))).toBeLessThan(60);
+  await expect.poll(()=>sectionDistance(page)).toBeLessThan(60);
 });
 
 test("section alignment stops when the user starts scrolling",async({page})=>{
   await fixture(page);
   await page.goto("/aday/basvurular/20#mulakatlar");
   await expect(page.getByRole("heading",{name:"Backend ve Kurumsal Entegrasyonlar Teknik Görüşmesi",exact:true})).toBeVisible();
-  await expect.poll(()=>page.locator("#mulakatlar h2").first().evaluate(element=>Math.abs(element.getBoundingClientRect().top-24))).toBeLessThan(60);
+  await expect.poll(()=>sectionDistance(page)).toBeLessThan(60);
   await page.mouse.wheel(0,-100000);await atTop(page);
   await page.evaluate(async()=>{
     const note=document.createElement("p");note.textContent="Sonradan yüklenen içerik";

@@ -32,7 +32,15 @@ export function NotificationAnchor(){
     // A recruiter panel can still be hidden while its hash selects the tab.
     if(!target.getClientRects().length)return;
     const heading=Array.from(target.querySelectorAll<HTMLElement>("h1,h2,h3,summary")).find(element=>element.getClientRects().length>0)??target;
-    const top=Math.max(0,heading.getBoundingClientRect().top+window.scrollY-24);
+    let headerBottom=0;
+    document.querySelectorAll<HTMLElement>(".candidate-header,.recruiter-header").forEach(header=>{
+     const style=getComputedStyle(header),box=header.getBoundingClientRect();
+     if(!header.getClientRects().length)return;
+     if(style.position==="fixed")headerBottom=Math.max(headerBottom,box.bottom);
+     else if(style.position==="sticky"&&style.top!=="auto")headerBottom=Math.max(headerBottom,Math.max(0,parseFloat(style.top)||0)+box.height);
+    });
+    // Keep headings visible below a pinned workspace menu, including after resize.
+    const top=Math.max(0,heading.getBoundingClientRect().top+window.scrollY-headerBottom-24);
     // Without enough content below a short final section, browsers clamp the
     // scroll offset and leave its heading in the middle of the viewport.
     let height=space.getBoundingClientRect().height;
