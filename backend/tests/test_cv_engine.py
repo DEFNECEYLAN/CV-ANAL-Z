@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 from docx import Document
-from fpdf import FPDF
+from pypdf.generic import DictionaryObject, NameObject, DecodedStreamObject
 from pypdf import PdfReader, PdfWriter
 
 from app.cv_parser import extract_text, split_sections
@@ -51,18 +51,21 @@ def test_turkish_text_encodings_do_not_silently_drop_characters(encoding):
 
 
 def test_pdf_extracts_both_columns_and_rejects_encrypted_or_image_only_files():
-    pdf = FPDF();pdf.add_page();pdf.set_font("Helvetica",size=12)
-    pdf.text(10,20,"Python API development and PostgreSQL optimization.")
-    pdf.text(120,40,"Docker deployment and Git workflows.")
-    payload = bytes(pdf.output())
+    pdf = PdfWriter();page=pdf.add_blank_page(width=595,height=842)
+    font=DictionaryObject({NameObject("/Type"):NameObject("/Font"),NameObject("/Subtype"):NameObject("/Type1"),NameObject("/BaseFont"):NameObject("/Helvetica")})
+    page[NameObject("/Resources")]=DictionaryObject({NameObject("/Font"):DictionaryObject({NameObject("/F1"):pdf._add_object(font)})})
+    content=DecodedStreamObject();content.set_data(b"BT /F1 12 Tf 28 780 Td (Python API development and PostgreSQL optimization.) Tj ET BT /F1 12 Tf 340 725 Td (Docker deployment and Git workflows.) Tj ET")
+    page[NameObject("/Contents")]=pdf._add_object(content)
+    buffer=BytesIO();pdf.write(buffer);payload=buffer.getvalue()
     assert match_required_skills(extract_text("cv.pdf",payload),["Python","PostgreSQL","Docker","Git"])["missing"] == []
     writer = PdfWriter();writer.append(PdfReader(BytesIO(payload)));writer.encrypt("secret")
     output = BytesIO();writer.write(output)
     with pytest.raises(ValueError,match="Şifreli"):
         extract_text("locked.pdf",output.getvalue())
-    blank=FPDF();blank.add_page()
+    blank=PdfWriter();blank.add_blank_page(width=595,height=842)
+    buffer=BytesIO();blank.write(buffer)
     with pytest.raises(ValueError,match="yeterli metin"):
-        extract_text("scan.pdf",bytes(blank.output()))
+        extract_text("scan.pdf",buffer.getvalue())
 
 
 @pytest.mark.parametrize("text,skill", [

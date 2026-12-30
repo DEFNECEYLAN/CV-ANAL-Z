@@ -121,7 +121,7 @@ export const api = {
   updateInterview: (id:number,interviewId:number,body:InterviewChange) => request<Interview>(`/applications/${id}/interviews/${interviewId}`,{method:"PATCH",body:JSON.stringify(body)}),
   cancelInterview: (id:number,interviewId:number,body:{request_id:string;expected_version:number;reason:string}) => request<Interview>(`/applications/${id}/interviews/${interviewId}/cancel`,{method:"POST",body:JSON.stringify(body)}),
   interviewHistory: (id:number,interviewId:number,before?:number) => request<InterviewHistory>(`/applications/${id}/interviews/${interviewId}/history${before?`?before_id=${before}`:""}`),
-  interviewAgenda: (view:"upcoming"|"past"|"cancelled",offset=0) => request<InterviewAgenda>(`/candidate/interviews?view=${view}&offset=${offset}`),
+  interviewAgenda: (view:"upcoming"|"past"|"cancelled",offset=0,options?:ReadOptions) => request<InterviewAgenda>(`/candidate/interviews?view=${view}&offset=${offset}`,undefined,undefined,options?.fresh),
   me: () => request<Session>("/auth/me"),
   logout: () => request<{ok: boolean}>("/auth/logout", {method: "POST"}),
   register: (name: string, email: string, password: string) => request<Session>("/auth/register", {method: "POST", body: JSON.stringify({name, email, password})}),

@@ -10,22 +10,29 @@ import {PositionIcon} from "@/components/PositionIcon";
 import "./summary.css";
 import {CANDIDATE_SUMMARY_REFRESH} from "@/lib/workspace-events";
 
-const loadInterviews=()=>api.interviewAgenda("upcoming");
+const loadInterviews=()=>api.interviewAgenda("upcoming",0,{fresh:true});
 const loadApplications=()=>api.myApplications();
 const loadNotifications=()=>api.notifications();
 
-function useSummaryResource<T>(load:()=>Promise<T>,revision:number,path?:string){
+function useSummaryResource<T>(load:()=>Promise<T>,revision:number,path?:string,live=false){
   const router=useRouter();
   const [result,setResult]=useState<{revision:number;data:T|null;error:string|null}|null>(()=>{const data=path?apiSnapshot<T>(path):undefined;return data===undefined?null:{revision,data,error:null};});
   useEffect(()=>{
-    let active=true;
-    load().then(data=>{if(active)setResult({revision,data,error:null});}).catch((error:Error)=>{
+    let active=true,inFlight=false;
+    const run=(background=false)=>{
+    if(inFlight||(background&&document.visibilityState!=="visible"))return;
+    inFlight=true;
+    void load().then(data=>{if(active)setResult({revision,data,error:null});}).catch((error:Error)=>{
       if(!active)return;
       if(error instanceof ApiError&&error.status===401){router.replace("/giris");return;}
-      setResult({revision,data:null,error:error.message||"Bilgiler şu anda alınamıyor."});
-    });
-    return()=>{active=false;};
-  },[load,revision,router]);
+      if(!background)setResult({revision,data:null,error:error.message||"Bilgiler şu anda alınamıyor."});
+    }).finally(()=>{inFlight=false;});
+    };
+    run();if(!live)return()=>{active=false;};
+    const refresh=()=>run(true),timer=setInterval(refresh,8000);
+    window.addEventListener("focus",refresh);document.addEventListener("visibilitychange",refresh);
+    return()=>{active=false;clearInterval(timer);window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh);};
+  },[load,revision,router,live]);
   const current=result?.revision===revision?result:null;
   return {data:current?.data??null,error:current?.error??null,loading:current===null};
 }
@@ -44,7 +51,7 @@ function PanelState({loading,error,onRetry,children}:{loading:boolean;error:stri
 export default function CandidateSummary(){
   const session=useWorkspaceSession();
   const [revision,setRevision]=useState(0);
-  const interviews=useSummaryResource(loadInterviews,revision,"/candidate/interviews?view=upcoming&offset=0");
+  const interviews=useSummaryResource(loadInterviews,revision,"/candidate/interviews?view=upcoming&offset=0",true);
   const applications=useSummaryResource(loadApplications,revision,"/candidate/applications?");
   const notifications=useSummaryResource(loadNotifications,revision);
   const cvs=useSummaryResource(api.myCVs,revision,"/candidate/cvs");

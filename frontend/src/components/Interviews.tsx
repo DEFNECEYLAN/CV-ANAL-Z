@@ -38,9 +38,31 @@ function InterviewEditor({applicationId,item,cancelling,onSaved,onClose}:{applic
 }
 
 export function ApplicationInterviews({applicationId,manage=false,readOnly=false}:{applicationId:number;manage?:boolean;readOnly?:boolean}){
- const [data,setData]=useState<InterviewPage|null>(null);const [editor,setEditor]=useState<{item?:Interview;cancel?:boolean}|null>(null);const [error,setError]=useState("");const [message,setMessage]=useState("");const [loading,setLoading]=useState(false);const [retry,setRetry]=useState(0);
- useEffect(()=>{let active=true;api.interviews(applicationId).then(result=>{if(active){setData(result);setError("");}}).catch((e:Error)=>{if(active)setError(e.message);});return()=>{active=false;};},[applicationId,retry]);
- async function more(){if(!data?.next_cursor||loading)return;setLoading(true);setError("");try{const page=await api.interviews(applicationId,data.next_cursor);setData({...page,items:[...data.items,...page.items]});}catch(e){setError(e instanceof Error?e.message:"Görüşmeler yüklenemedi.");}finally{setLoading(false);}}
+ const [data,setData]=useState<InterviewPage|null>(null);const [editor,setEditor]=useState<{item?:Interview;cancel?:boolean}|null>(null);const [error,setError]=useState("");const [message,setMessage]=useState("");const [loading,setLoading]=useState(false);const [retry,setRetry]=useState(0);const region=useRef<HTMLElement>(null);const generation=useRef(0);
+ useEffect(()=>{
+  let active=true,inFlight=false;
+  const editing=()=>region.current?.getAttribute("aria-busy")==="true"||!!region.current?.querySelector('form,[aria-busy="true"]');
+  async function load(background=false){
+   if(inFlight||(background&&(document.visibilityState!=="visible"||editing())))return;
+   inFlight=true;const request=++generation.current;
+   try{
+    const count=background?(region.current?.querySelectorAll(".interview-list>.interview-card").length??0):0;
+    let result=await api.interviews(applicationId);const cursors=new Set<number>();
+    while(active&&request===generation.current&&result.items.length<count&&result.next_cursor&&!cursors.has(result.next_cursor)){
+     const cursor=result.next_cursor;cursors.add(cursor);const next=await api.interviews(applicationId,cursor);const ids=new Set(result.items.map(item=>item.id));
+     result={...next,items:[...result.items,...next.items.filter(item=>!ids.has(item.id))]};
+    }
+    if(active&&request===generation.current&&(!background||!editing())){setData(result);setError("");}
+   }catch(e){if(active&&request===generation.current&&!background)setError(e instanceof Error?e.message:"Görüşmeler yüklenemedi.");}
+   finally{inFlight=false;}
+  }
+  void load();
+  if(manage)return()=>{active=false;};
+  const refresh=()=>{void load(true);};const timer=setInterval(refresh,8000);
+  window.addEventListener("focus",refresh);document.addEventListener("visibilitychange",refresh);
+  return()=>{active=false;clearInterval(timer);window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh);};
+ },[applicationId,retry,manage]);
+ async function more(){if(!data?.next_cursor||loading)return;setLoading(true);setError("");generation.current++;try{const page=await api.interviews(applicationId,data.next_cursor);setData({...page,items:[...data.items,...page.items]});}catch(e){setError(e instanceof Error?e.message:"Görüşmeler yüklenemedi.");}finally{setLoading(false);}}
  async function saved(){const result=await api.interviews(applicationId);setData(result);setEditor(null);setMessage("Görüşme kaydedildi. Güncel bilgiler aday panelinde görülebilir.");setError("");}
- return <section id="mulakatlar" className="application-interviews" aria-label="Mülakat takvimi"><header><div><p className="eyebrow">GÖRÜŞMELER</p><h2>Mülakat takvimi</h2><p>{manage?"Görüşme planlayın ve adayla paylaşılacak bilgileri yönetin.":"İK ekibinin planladığı görüşmeleri ve güncel katılım bilgilerini takip edin."}</p></div>{manage&&!editor&&!readOnly&&<button type="button" className="review-more" onClick={()=>{setEditor({});setMessage("");}}>Yeni görüşme planla ↗</button>}</header>{error&&<div role="alert" className="candidate-message"><p>{error}</p><button type="button" onClick={()=>{setEditor(null);setRetry(v=>v+1);}}>Görüşmeleri yenile</button></div>}{message&&<p role="status" className="review-success">{message}</p>}{editor&&!readOnly&&<InterviewEditor key={`${editor.item?.id||"new"}-${editor.cancel||false}`} applicationId={applicationId} item={editor.item} cancelling={editor.cancel} onSaved={saved} onClose={()=>setEditor(null)}/>}{!data&&!error&&<p role="status">Görüşmeler yükleniyor…</p>}{data?.items.length===0&&<p className="interview-empty">Henüz görüşme planlanmadı.</p>}<div className="interview-list">{data?.items.map(item=><InterviewCard key={`${item.id}-${item.version}`} item={item} candidateResponse={!manage&&!readOnly} workspace={manage} manage={manage&&!editor&&!readOnly} onEdit={()=>{setEditor({item});setMessage("");}} onCancel={()=>{setEditor({item,cancel:true});setMessage("");}}/>)}</div>{data?.next_cursor&&<button type="button" disabled={loading} className="review-more" onClick={()=>void more()}>{loading?"Yükleniyor…":"Daha fazla görüşme yükle"}</button>}</section>;
+ return <section ref={region} aria-busy={loading} id="mulakatlar" className="application-interviews" aria-label="Mülakat takvimi"><header><div><p className="eyebrow">GÖRÜŞMELER</p><h2>Mülakat takvimi</h2><p>{manage?"Görüşme planlayın ve adayla paylaşılacak bilgileri yönetin.":"İK ekibinin planladığı görüşmeleri ve güncel katılım bilgilerini takip edin."}</p></div>{manage&&!editor&&!readOnly&&<button type="button" className="review-more" onClick={()=>{setEditor({});setMessage("");}}>Yeni görüşme planla ↗</button>}</header>{error&&<div role="alert" className="candidate-message"><p>{error}</p><button type="button" onClick={()=>{setEditor(null);setRetry(v=>v+1);}}>Görüşmeleri yenile</button></div>}{message&&<p role="status" className="review-success">{message}</p>}{editor&&!readOnly&&<InterviewEditor key={`${editor.item?.id||"new"}-${editor.cancel||false}`} applicationId={applicationId} item={editor.item} cancelling={editor.cancel} onSaved={saved} onClose={()=>setEditor(null)}/>}{!data&&!error&&<p role="status">Görüşmeler yükleniyor…</p>}{data?.items.length===0&&<p className="interview-empty">Henüz görüşme planlanmadı.</p>}<div className="interview-list">{data?.items.map(item=><InterviewCard key={`${item.id}-${item.version}`} item={item} candidateResponse={!manage&&!readOnly} workspace={manage} manage={manage&&!editor&&!readOnly} onEdit={()=>{setEditor({item});setMessage("");}} onCancel={()=>{setEditor({item,cancel:true});setMessage("");}}/>)}</div>{data?.next_cursor&&<button type="button" disabled={loading} className="review-more" onClick={()=>void more()}>{loading?"Yükleniyor…":"Daha fazla görüşme yükle"}</button>}</section>;
 }
